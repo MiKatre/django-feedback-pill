@@ -1,0 +1,244 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: django-feedback-pill 0.1.0\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Feedback Pill"
+msgstr "Feedback Pill"
+
+msgid "Bug"
+msgstr "Error"
+
+msgid "Feature request"
+msgstr "Mejora"
+
+msgid "Idea"
+msgstr "Idea"
+
+msgid "Support"
+msgstr "Ayuda"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "Triaged"
+msgstr "Revisado"
+
+msgid "In progress"
+msgstr "En curso"
+
+msgid "Done"
+msgstr "Hecho"
+
+msgid "Archived"
+msgstr "Archivado"
+
+msgid "category"
+msgstr "categoría"
+
+msgid "status"
+msgstr "estado"
+
+msgid "message"
+msgstr "mensaje"
+
+msgid "user"
+msgstr "usuario"
+
+msgid "email"
+msgstr "correo electrónico"
+
+msgid "page URL"
+msgstr "URL de la página"
+
+msgid "page title"
+msgstr "título de la página"
+
+msgid "host"
+msgstr "dominio"
+
+msgid "language"
+msgstr "idioma"
+
+msgid "viewport"
+msgstr "pantalla"
+
+msgid "user agent"
+msgstr "navegador"
+
+msgid "screenshot"
+msgstr "captura"
+
+msgid "metadata"
+msgstr "metadatos"
+
+msgid "created at"
+msgstr "creado el"
+
+msgid "updated at"
+msgstr "actualizado el"
+
+msgid "feedback"
+msgstr "comentario"
+
+msgid "Reporter"
+msgstr "Remitente"
+
+msgid "Page context"
+msgstr "Contexto de la página"
+
+msgid "Timestamps"
+msgstr "Fechas"
+
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "Anonymous"
+msgstr "Anónimo"
+
+msgid "Screenshot"
+msgstr "Captura"
+
+msgid "Screenshot preview"
+msgstr "Vista previa de la captura"
+
+msgid "Mark selected feedback as triaged"
+msgstr "Marcar seleccionados como revisados"
+
+msgid "Mark selected feedback as done"
+msgstr "Marcar seleccionados como hechos"
+
+msgid "Mark selected feedback as archived"
+msgstr "Marcar seleccionados como archivados"
+
+msgid "Please choose a valid feedback category."
+msgstr "Elige una categoría válida."
+
+msgid "Please enter a message before sending."
+msgstr "Escribe un mensaje antes de enviar."
+
+#, python-format
+msgid "Screenshot is too large (maximum %(max_mb)s MB)."
+msgstr "La captura pesa demasiado (máximo %(max_mb)s MB)."
+
+msgid "Please attach a valid PNG, JPEG, or WebP image."
+msgstr "Adjunta una imagen PNG, JPEG o WebP válida."
+
+msgid "Unsupported screenshot format. Use PNG, JPEG, or WebP."
+msgstr "Formato de imagen no compatible. Usa PNG, JPEG o WebP."
+
+msgid "You do not have permission to submit feedback."
+msgstr "No tienes permiso para enviar comentarios."
+
+msgid "Too many feedback submissions. Please try again later."
+msgstr "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde."
+
+msgid "Security verification failed. Please try again."
+msgstr "La comprobación de seguridad ha fallado. Inténtalo de nuevo."
+
+msgid "Thanks! Your feedback has been sent."
+msgstr "¡Gracias! Hemos recibido tu mensaje."
+
+msgid "Feedback"
+msgstr "Opinión"
+
+msgid "Send feedback"
+msgstr "Enviar comentarios"
+
+msgid "Close feedback"
+msgstr "Cerrar"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "Category"
+msgstr "Categoría"
+
+msgid "Share a bug, idea, feature request, or question..."
+msgstr "Cuéntanos un error, una idea, una mejora o una duda..."
+
+msgid "Select area"
+msgstr "Seleccionar zona"
+
+msgid "Full screen"
+msgstr "Pantalla completa"
+
+msgid "Attach image"
+msgstr "Adjuntar imagen"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Email (optional)"
+msgstr "Email (opcional)"
+
+msgid "Your email (optional, for a reply)"
+msgstr "Tu email (opcional, si quieres respuesta)"
+
+#, python-format
+msgid "Sending as %(email)s"
+msgstr "Enviando como %(email)s"
+
+msgid "Tip: paste a screenshot with Ctrl/Cmd+V"
+msgstr "Truco: pega una captura con Ctrl/Cmd+V"
+
+msgid "Feedback sent"
+msgstr "Mensaje enviado"
+
+msgid "Thanks! We received your note."
+msgstr "¡Gracias! Lo hemos recibido correctamente."
+
+msgid "Send another"
+msgstr "Enviar otro"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Drag to select an area"
+msgstr "Arrastra para seleccionar una zona"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Capturing screenshot..."
+msgstr "Capturando pantalla..."
+
+msgid "Could not capture the page automatically. You can paste (Ctrl/Cmd+V) or upload an image instead."
+msgstr "No pudimos capturar la página automáticamente. Puedes pegar (Ctrl/Cmd+V) o subir una imagen."
+
+msgid "Image is too large. Please pick a smaller image."
+msgstr "La imagen pesa demasiado. Elige una más ligera."
+
+msgid "Please choose a PNG, JPEG, or WebP image."
+msgstr "Elige una imagen PNG, JPEG o WebP."
+
+msgid "Please write a short message first."
+msgstr "Escribe primero un breve mensaje."
+
+msgid "Could not send feedback right now. Please try again."
+msgstr "No hemos podido enviarlo ahora. Inténtalo de nuevo."
+
+msgid "Sending..."
+msgstr "Enviando..."
+
+msgid "Please complete the security check first."
+msgstr "Completa primero la comprobación de seguridad."
+
+msgid "Could not load the security check. Please reload and try again."
+msgstr "No hemos podido cargar la comprobación de seguridad. Recarga e inténtalo de nuevo."
+
+msgid "Security check failed. Please try again."
+msgstr "La comprobación de seguridad ha fallado. Inténtalo de nuevo."
+
+msgid "Security check expired. Please try again."
+msgstr "La comprobación de seguridad ha caducado. Inténtalo de nuevo."
+
+msgid "Selected area"
+msgstr "Zona seleccionada"
+
+msgid "Attached image"
+msgstr "Imagen adjunta"

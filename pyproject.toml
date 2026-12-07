@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "django-feedback-pill"
+version = "0.1.0"
+description = "Reusable, i18n-ready floating feedback pill for Django with region/full-screen screenshots, DB storage, structured email alerts, and optional Cloudflare Turnstile."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{name = "MiKatre"}]
+license = {text = "MIT"}
+classifiers = [
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 5.2",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "Django>=4.2",
+    "Pillow>=9.0",
+    "requests>=2.25",
+]
+
+[project.urls]
+Homepage = "https://github.com/MiKatre/django-feedback-pill"
+Issues = "https://github.com/MiKatre/django-feedback-pill/issues"
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0",
+    "pytest-django>=4.5",
+]
+
+[tool.setuptools.packages.find]
+include = ["feedback_pill*"]
+exclude = ["feedback_pill.tests*"]
+
+[tool.setuptools.package-data]
+feedback_pill = [
+    "static/feedback_pill/*.css",
+    "static/feedback_pill/*.js",
+    "static/feedback_pill/vendor/*",
+    "templates/feedback_pill/*.html",
+    "templates/feedback_pill/emails/*.txt",
+    "locale/*/LC_MESSAGES/*.po",
+    "locale/*/LC_MESSAGES/*.mo",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "feedback_pill.tests.test_project.settings"
+pythonpath = ["."]
+python_files = ["test_*.py"]
+addopts = "--tb=short"
