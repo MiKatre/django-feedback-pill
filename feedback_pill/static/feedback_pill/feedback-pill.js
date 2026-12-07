@@ -440,12 +440,20 @@
           y: scrollY + region.y,
           width: region.width,
           height: region.height,
+          scrollX: 0,
+          scrollY: 0,
           windowWidth: vw,
           windowHeight: vh,
           scale: dpr,
           useCORS: true,
           logging: false,
           backgroundColor: resolvePageBackground(),
+          onclone: (clonedDoc) => {
+            clonedDoc.documentElement.style.setProperty("scroll-behavior", "auto", "important");
+            if (clonedDoc.body) {
+              clonedDoc.body.style.setProperty("scroll-behavior", "auto", "important");
+            }
+          },
           ignoreElements: (el) =>
             Boolean(
               el &&
