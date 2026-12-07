@@ -9,6 +9,26 @@
   data-fpill-ignore="true"
   {% if inline_style %}style="{{ inline_style }}"{% endif %}
 >
+  <div class="fpill-sr-only" role="status" aria-live="polite" data-fpill-nudge-live></div>
+
+  <div class="fpill-nudge" data-fpill-nudge-box hidden>
+    <button type="button" class="fpill-nudge__btn" data-fpill-nudge-action>
+      <span class="fpill-nudge__dot" aria-hidden="true"></span>
+      <span class="fpill-nudge__text" data-fpill-nudge-text></span>
+    </button>
+    <button
+      type="button"
+      class="fpill-nudge__close"
+      data-fpill-nudge-dismiss
+      aria-label="{% translate 'Dismiss' %}"
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 6 6 18"></path>
+        <path d="m6 6 12 12"></path>
+      </svg>
+    </button>
+  </div>
+
   <button
     type="button"
     class="fpill-trigger"

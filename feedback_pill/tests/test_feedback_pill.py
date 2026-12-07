@@ -457,3 +457,57 @@ class TestTemplateTagAndI18n:
             client.force_login(staff_user)
             resp_staff = client.get(reverse("demo"))
             assert "data-fpill-root" in resp_staff.content.decode()
+
+    def test_nudge_config_and_email_trigger_metadata(self, client):
+        import json
+        import re
+
+        with override_settings(
+            FEEDBACK_PILL={
+                "NUDGE_TRIGGERS": ["rage_click", "htmx_error", "unknown_trigger"],
+                "NUDGE_COOLDOWN_DAYS": 14,
+                "NUDGE_GRACE_MS": 15000,
+            }
+        ):
+            with translation.override("es"):
+                resp = client.get(reverse("demo"), HTTP_ACCEPT_LANGUAGE="es")
+        html = resp.content.decode()
+        assert "data-fpill-nudge-box" in html
+        match = re.search(
+            r'<script id="fpill-config" type="application/json">(.*?)</script>',
+            html,
+            re.S,
+        )
+        assert match
+        cfg = json.loads(match.group(1))
+        assert cfg["nudge"]["triggers"] == ["rage_click", "htmx_error"]
+        assert cfg["nudge"]["cooldownDays"] == 14
+        assert cfg["nudge"]["graceMs"] == 15000
+        assert cfg["i18n"]["nudgeRageClick"] == "¿Algo no funciona bien?"
+
+        # True enables all built-in friction triggers.
+        with override_settings(FEEDBACK_PILL={"NUDGE_TRIGGERS": True}):
+            resp_all = client.get(reverse("demo"))
+        cfg_all = json.loads(
+            re.search(
+                r'<script id="fpill-config" type="application/json">(.*?)</script>',
+                resp_all.content.decode(),
+                re.S,
+            ).group(1)
+        )
+        assert cfg_all["nudge"]["triggers"] == ["rage_click", "js_error", "htmx_error"]
+
+        # Nudge metadata flows cleanly into the notification email.
+        mail.outbox.clear()
+        post_resp = client.post(
+            reverse("feedback_pill:submit"),
+            {
+                "category": "bug",
+                "message": "Checkout button returned 500.",
+                "metadata": json.dumps(
+                    {"nudge_trigger": "htmx_error", "nudge_error": "HTTP 500"}
+                ),
+            },
+        )
+        assert post_resp.status_code == 201
+        assert "Trigger: htmx_error (HTTP 500)" in mail.outbox[0].body

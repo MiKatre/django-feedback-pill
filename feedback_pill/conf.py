@@ -9,6 +9,8 @@ DEFAULT_CATEGORIES = (
     ("support", _("Support")),
 )
 
+VALID_NUDGE_TRIGGERS = ("rage_click", "js_error", "htmx_error")
+
 DEFAULTS = {
     "ENABLED": True,
     "RECIPIENT_EMAILS": None,
@@ -45,6 +47,11 @@ DEFAULTS = {
     "TURNSTILE_TIMEOUT_SECONDS": None,
     "SHORTCUT": "Alt+Shift+F",
     "EMAIL_SUBJECT_PREFIX": "",
+    # Opt-in friction nudges: False, True (all triggers), or tuple of VALID_NUDGE_TRIGGERS.
+    "NUDGE_TRIGGERS": False,
+    "NUDGE_COOLDOWN_DAYS": 7,
+    "NUDGE_GRACE_MS": 12000,
+    "NUDGE_AUTO_HIDE_MS": 9000,
 }
 
 
@@ -187,6 +194,24 @@ def is_turnstile_required_for_request(request):
     ):
         return False
     return True
+
+
+def get_nudge_triggers():
+    raw = get_setting("NUDGE_TRIGGERS")
+    if raw is True:
+        return VALID_NUDGE_TRIGGERS
+    if not raw or raw is False:
+        return ()
+    if isinstance(raw, str):
+        raw = (raw,)
+    elif not isinstance(raw, (list, tuple, set)):
+        return ()
+    seen = []
+    for item in raw:
+        name = str(item).strip().lower()
+        if name in VALID_NUDGE_TRIGGERS and name not in seen:
+            seen.append(name)
+    return tuple(seen)
 
 
 def is_user_allowed(request):

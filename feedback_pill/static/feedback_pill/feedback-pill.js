@@ -4,6 +4,13 @@
   const MIN_SELECTION_PX = 12;
   const MAX_OUTPUT_DIMENSION = 1920;
   const PNG_SIZE_THRESHOLD = 1800 * 1024;
+  const RAGE_CLICK_COUNT = 4;
+  const RAGE_CLICK_WINDOW_MS = 1200;
+  const RAGE_CLICK_RADIUS_PX = 40;
+  const INTERACTION_ERROR_WINDOW_MS = 5000;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const SESSION_NUDGE_KEY = "fpill_nudge_session";
+  const COOLDOWN_NUDGE_KEY = "fpill_nudge_cooldown_until";
   const TURNSTILE_SCRIPT_URL =
     "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
@@ -82,18 +89,131 @@
   function isEditableOutsideRoot(target, root) {
     if (!target || (root && root.contains(target))) return false;
     const tag = (target.tagName || "").toUpperCase();
-    return tag === "INPUT" || tag === "TEXTAREA" || Boolean(target.isContentEditable);
+    return (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      Boolean(target.isContentEditable)
+    );
+  }
+
+  function recordAndCheckRageClick(history, click, opts) {
+    const windowMs = (opts && opts.windowMs) || RAGE_CLICK_WINDOW_MS;
+    const radiusPx = (opts && opts.radiusPx) || RAGE_CLICK_RADIUS_PX;
+    const threshold = (opts && opts.count) || RAGE_CLICK_COUNT;
+    const cutoff = click.t - windowMs;
+    const recent = (Array.isArray(history) ? history : []).filter((item) => item.t >= cutoff);
+    recent.push({ x: click.x, y: click.y, t: click.t });
+    const radiusSq = radiusPx * radiusPx;
+    let nearby = 0;
+    for (let i = 0; i < recent.length; i += 1) {
+      const dx = recent[i].x - click.x;
+      const dy = recent[i].y - click.y;
+      if (dx * dx + dy * dy <= radiusSq) {
+        nearby += 1;
+      }
+    }
+    return {
+      triggered: nearby >= threshold,
+      history: recent,
+    };
+  }
+
+  function canShowNudge(state) {
+    if (!state) return false;
+    if (state.isOpen || state.isOverlayOpen) return false;
+    if (state.force) return true;
+    if (state.isTyping) return false;
+    const graceMs = typeof state.graceMs === "number" ? state.graceMs : 12000;
+    if (state.now - state.pageLoadedAt < graceMs) return false;
+    if (state.sessionShown) return false;
+    if (state.cooldownUntil && state.now < state.cooldownUntil) return false;
+    return true;
+  }
+
+  const ALLOWED_JS_ERROR_NAMES = new Set([
+    "Error",
+    "TypeError",
+    "ReferenceError",
+    "RangeError",
+    "SyntaxError",
+    "URIError",
+    "EvalError",
+    "AggregateError",
+    "DOMException",
+    "AbortError",
+    "NetworkError",
+    "TimeoutError",
+    "SecurityError",
+    "QuotaExceededError",
+    "NotAllowedError",
+    "NotFoundError",
+  ]);
+
+  function classifyJsErrorName(errOrEvent, fallbackName) {
+    const fallback = fallbackName || "RuntimeError";
+    if (!errOrEvent) return fallback;
+    const rawName =
+      typeof errOrEvent === "object" && errOrEvent.name
+        ? String(errOrEvent.name)
+        : typeof errOrEvent === "string"
+          ? errOrEvent.split(":")[0].trim()
+          : "";
+    return ALLOWED_JS_ERROR_NAMES.has(rawName) ? rawName : fallback;
+  }
+
+  function sanitizeErrorSnippet(raw, maxLen) {
+    const limit = maxLen || 120;
+    if (!raw) return "";
+    const text = String(raw)
+      .replace(/https?:\/\/[^\s)]+/gi, "[url]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+      .replace(/\b[A-Za-z0-9_-]{24,}\b/g, "[redacted]")
+      .replace(/\s+/g, " ")
+      .trim();
+    const chars = Array.from(text);
+    if (chars.length <= limit) return text;
+    return `${chars.slice(0, Math.max(1, limit - 3)).join("")}...`;
+  }
+
+  function mergeMetadataWithinLimit(baseMeta, nudgeMeta, maxChars) {
+    const limit = maxChars || 4000;
+    const base = baseMeta && typeof baseMeta === "object" ? Object.assign({}, baseMeta) : {};
+    const extra = nudgeMeta && typeof nudgeMeta === "object" ? nudgeMeta : null;
+    if (!extra || !Object.keys(extra).length) {
+      return base;
+    }
+    const merged = Object.assign({}, base, extra);
+    if (JSON.stringify(merged).length <= limit) {
+      return merged;
+    }
+    // Preserve host context_data first: drop verbose error snippet before dropping trigger.
+    if (Object.prototype.hasOwnProperty.call(merged, "nudge_error")) {
+      delete merged.nudge_error;
+      if (JSON.stringify(merged).length <= limit) {
+        return merged;
+      }
+    }
+    return base;
   }
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       MIN_SELECTION_PX,
       MAX_OUTPUT_DIMENSION,
+      RAGE_CLICK_COUNT,
+      RAGE_CLICK_WINDOW_MS,
+      RAGE_CLICK_RADIUS_PX,
       normalizeSelectionRect,
       computeScaledSize,
       matchesShortcut,
       getCookie,
       formatBytes,
+      recordAndCheckRageClick,
+      canShowNudge,
+      classifyJsErrorName,
+      sanitizeErrorSnippet,
+      mergeMetadataWithinLimit,
     };
   }
 
@@ -190,6 +310,11 @@
     const i18n = config.i18n || {};
 
     const triggerBtn = root.querySelector("[data-fpill-trigger]");
+    const nudgeLiveEl = root.querySelector("[data-fpill-nudge-live]");
+    const nudgeBox = root.querySelector("[data-fpill-nudge-box]");
+    const nudgeActionBtn = root.querySelector("[data-fpill-nudge-action]");
+    const nudgeTextEl = root.querySelector("[data-fpill-nudge-text]");
+    const nudgeDismissBtn = root.querySelector("[data-fpill-nudge-dismiss]");
     const panel = root.querySelector("[data-fpill-panel]");
     const closeBtn = root.querySelector("[data-fpill-close]");
     const formView = root.querySelector("[data-fpill-form-view]");
@@ -235,6 +360,143 @@
     let turnstileWidgetId = null;
     let turnstileToken = "";
     let dragState = null;
+
+    const pageLoadedAt = Date.now();
+    const nudgeCfg = config.nudge || {};
+    const enabledTriggers = new Set(
+      Array.isArray(nudgeCfg.triggers) ? nudgeCfg.triggers : []
+    );
+    const cooldownDays =
+      typeof nudgeCfg.cooldownDays === "number" ? nudgeCfg.cooldownDays : 7;
+    const graceMs = typeof nudgeCfg.graceMs === "number" ? nudgeCfg.graceMs : 12000;
+    const autoHideMs =
+      typeof nudgeCfg.autoHideMs === "number" ? nudgeCfg.autoHideMs : 9000;
+
+    let memorySessionShown = false;
+    let memoryCooldownUntil = 0;
+    let activeNudge = null;
+    let pendingNudgeMeta = null;
+    let nudgeHideTimer = null;
+    let pageNudgeTimer = null;
+    let clickHistory = [];
+    let lastInteractionAt = 0;
+
+    function safeStorageGet(storeName, key) {
+      try {
+        const store = window[storeName];
+        return store ? store.getItem(key) : null;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    function safeStorageSet(storeName, key, value) {
+      try {
+        const store = window[storeName];
+        if (store) {
+          store.setItem(key, value);
+        }
+      } catch (_err) {
+        // Ignore storage errors in restricted browsing modes.
+      }
+    }
+
+    function isSessionNudgeShown() {
+      return memorySessionShown || safeStorageGet("sessionStorage", SESSION_NUDGE_KEY) === "1";
+    }
+
+    function getCooldownUntil() {
+      const stored = parseInt(safeStorageGet("localStorage", COOLDOWN_NUDGE_KEY) || "0", 10);
+      return Math.max(memoryCooldownUntil, Number.isFinite(stored) ? stored : 0);
+    }
+
+    function markNudgeCooldown() {
+      if (cooldownDays <= 0) return;
+      const until = Date.now() + cooldownDays * DAY_MS;
+      memoryCooldownUntil = Math.max(memoryCooldownUntil, until);
+      safeStorageSet("localStorage", COOLDOWN_NUDGE_KEY, String(until));
+    }
+
+    function clearNudgeTimer() {
+      if (nudgeHideTimer !== null) {
+        window.clearTimeout(nudgeHideTimer);
+        nudgeHideTimer = null;
+      }
+    }
+
+    function hideNudge() {
+      clearNudgeTimer();
+      activeNudge = null;
+      if (nudgeBox) {
+        nudgeBox.hidden = true;
+      }
+      if (nudgeLiveEl) {
+        nudgeLiveEl.textContent = "";
+      }
+    }
+
+    function scheduleNudgeAutoHide(delayMs) {
+      clearNudgeTimer();
+      if (!nudgeBox || nudgeBox.hidden || delayMs <= 0) return;
+      nudgeHideTimer = window.setTimeout(() => {
+        hideNudge();
+      }, delayMs);
+    }
+
+    function showNudge(message, opts) {
+      if (!nudgeBox || !nudgeTextEl) return false;
+      const options = opts || {};
+      const text = String(message || "").trim();
+      if (!text) return false;
+
+      const allowed = canShowNudge({
+        now: Date.now(),
+        pageLoadedAt,
+        graceMs,
+        sessionShown: isSessionNudgeShown(),
+        cooldownUntil: getCooldownUntil(),
+        isTyping: isEditableOutsideRoot(document.activeElement, root),
+        isOpen,
+        isOverlayOpen: !overlay.hidden,
+        force: Boolean(options.force),
+      });
+      if (!allowed) return false;
+
+      if (!options.force) {
+        memorySessionShown = true;
+        safeStorageSet("sessionStorage", SESSION_NUDGE_KEY, "1");
+      }
+
+      const meta = {};
+      if (options.trigger) {
+        meta.nudge_trigger = String(options.trigger);
+      }
+      if (options.error) {
+        const cleanErr = sanitizeErrorSnippet(options.error);
+        if (cleanErr) {
+          meta.nudge_error = cleanErr;
+        }
+      }
+      if (options.metadata && typeof options.metadata === "object") {
+        Object.assign(meta, options.metadata);
+      }
+
+      const effectiveAutoHide =
+        typeof options.autoHideMs === "number" ? options.autoHideMs : autoHideMs;
+      activeNudge = {
+        trigger: options.trigger ? String(options.trigger) : "",
+        category: options.category ? String(options.category) : "",
+        metadata: Object.keys(meta).length ? meta : null,
+        autoHideMs: effectiveAutoHide,
+      };
+      nudgeTextEl.textContent = text;
+      nudgeBox.hidden = false;
+      if (nudgeLiveEl) {
+        nudgeLiveEl.textContent = text;
+      }
+      scheduleNudgeAutoHide(effectiveAutoHide);
+      return true;
+    }
 
     function syncControlState() {
       const busy = isCapturing || isSubmitting;
@@ -326,6 +588,7 @@
 
     function resetFormState() {
       messageInput.value = "";
+      pendingNudgeMeta = null;
       clearScreenshot();
       setError("");
       setStatus("");
@@ -391,7 +654,14 @@
         });
     }
 
-    function openPanel() {
+    function openPanel(opts) {
+      hideNudge();
+      if (opts && opts.category) {
+        selectCategory(opts.category);
+      }
+      if (opts && Object.prototype.hasOwnProperty.call(opts, "metadata")) {
+        pendingNudgeMeta = opts.metadata || null;
+      }
       isOpen = true;
       panel.hidden = false;
       triggerBtn.setAttribute("aria-expanded", "true");
@@ -404,6 +674,7 @@
     function closePanel(restoreFocus) {
       captureGen += 1;
       isOpen = false;
+      pendingNudgeMeta = null;
       panel.hidden = true;
       triggerBtn.setAttribute("aria-expanded", "false");
       if (restoreFocus) {
@@ -580,6 +851,9 @@
     }
 
     function selectCategory(slug) {
+      if (!slug || !categoryBtns.some((btn) => btn.dataset.category === slug)) {
+        return;
+      }
       if (categoryInput) {
         categoryInput.value = slug;
       }
@@ -613,9 +887,52 @@
       if (isOpen) {
         closePanel(false);
       } else {
-        openPanel();
+        openPanel({ metadata: null });
       }
     });
+
+    if (nudgeActionBtn) {
+      nudgeActionBtn.addEventListener("click", () => {
+        const current = activeNudge;
+        markNudgeCooldown();
+        hideNudge();
+        openPanel({
+          category: current ? current.category : "",
+          metadata: current ? current.metadata : null,
+        });
+      });
+    }
+
+    if (nudgeDismissBtn) {
+      nudgeDismissBtn.addEventListener("click", () => {
+        const hadFocus = nudgeBox && nudgeBox.contains(document.activeElement);
+        markNudgeCooldown();
+        hideNudge();
+        if (hadFocus && triggerBtn) {
+          triggerBtn.focus();
+        }
+      });
+    }
+
+    if (nudgeBox) {
+      nudgeBox.addEventListener("mouseenter", clearNudgeTimer);
+      nudgeBox.addEventListener("focusin", clearNudgeTimer);
+      nudgeBox.addEventListener("mouseleave", () => {
+        const delay = activeNudge ? activeNudge.autoHideMs : 0;
+        if (delay > 0 && !nudgeBox.contains(document.activeElement)) {
+          scheduleNudgeAutoHide(Math.min(delay, 3500));
+        }
+      });
+      nudgeBox.addEventListener("focusout", (event) => {
+        const delay = activeNudge ? activeNudge.autoHideMs : 0;
+        if (delay > 0 && !nudgeBox.contains(event.relatedTarget)) {
+          const hovered = typeof nudgeBox.matches === "function" && nudgeBox.matches(":hover");
+          if (!hovered) {
+            scheduleNudgeAutoHide(Math.min(delay, 3500));
+          }
+        }
+      });
+    }
 
     closeBtn.addEventListener("click", () => closePanel(true));
     doneBtn.addEventListener("click", () => {
@@ -748,6 +1065,15 @@
           closePanel(true);
           return;
         }
+        if (nudgeBox && !nudgeBox.hidden) {
+          const hadFocus = nudgeBox.contains(document.activeElement);
+          markNudgeCooldown();
+          hideNudge();
+          if (hadFocus && triggerBtn) {
+            triggerBtn.focus();
+          }
+          return;
+        }
       }
 
       if (
@@ -759,7 +1085,7 @@
         if (isOpen) {
           closePanel(true);
         } else {
-          openPanel();
+          openPanel({ metadata: null });
         }
       }
     });
@@ -826,8 +1152,13 @@
         if (screenshotCaptureMode) {
           formData.set("capture_mode", screenshotCaptureMode);
         }
-        if (config.extraMetadata && Object.keys(config.extraMetadata).length) {
-          formData.set("metadata", JSON.stringify(config.extraMetadata));
+        const mergedMetadata = mergeMetadataWithinLimit(
+          config.extraMetadata,
+          pendingNudgeMeta,
+          4000
+        );
+        if (Object.keys(mergedMetadata).length) {
+          formData.set("metadata", JSON.stringify(mergedMetadata));
         }
         if (screenshotBlob) {
           formData.set("screenshot", screenshotBlob, screenshotFilename);
@@ -868,6 +1199,8 @@
         }
 
         clearScreenshot();
+        pendingNudgeMeta = null;
+        markNudgeCooldown();
         messageInput.value = "";
         if (emailInput) {
           emailInput.value = "";
@@ -884,6 +1217,189 @@
         submitBtn.textContent = i18n.send || "Send feedback";
         syncControlState();
       }
+    });
+
+    // Declarative inline links/buttons (e.g. <button type="button" data-fpill-open data-fpill-category="bug">).
+    document.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || root.contains(target)) return;
+      const opener = target.closest("[data-fpill-open]");
+      if (opener) {
+        event.preventDefault();
+        openPanel({
+          category: opener.dataset.fpillCategory || "",
+          metadata: { source: "inline_trigger" },
+        });
+      }
+    });
+
+    // Opt-in friction triggers.
+    if (enabledTriggers.has("rage_click")) {
+      const RAGE_IGNORED_TAGS = new Set([
+        "INPUT",
+        "TEXTAREA",
+        "SELECT",
+        "OPTION",
+        "LABEL",
+        "VIDEO",
+        "AUDIO",
+      ]);
+      document.addEventListener("click", (event) => {
+        if (event.button !== 0 || event.detail === 0) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target || root.contains(target)) return;
+        if (RAGE_IGNORED_TAGS.has(target.tagName) || target.closest("[data-fpill-ignore-rage]")) {
+          return;
+        }
+        const selection = window.getSelection ? String(window.getSelection() || "") : "";
+        if (selection.trim().length > 0) return;
+
+        const res = recordAndCheckRageClick(clickHistory, {
+          x: event.clientX,
+          y: event.clientY,
+          t: Date.now(),
+        });
+        clickHistory = res.history;
+        if (res.triggered) {
+          clickHistory = [];
+          showNudge(i18n.nudgeRageClick || "Something not working?", {
+            category: "bug",
+            trigger: "rage_click",
+          });
+        }
+      });
+    }
+
+    function showErrorNudge(trigger, errorText) {
+      return showNudge(i18n.nudgeError || "Hit a snag? Send a quick note", {
+        category: "bug",
+        trigger,
+        error: errorText,
+      });
+    }
+
+    if (enabledTriggers.has("js_error")) {
+      const recordInteraction = (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target && root.contains(target)) return;
+        lastInteractionAt = Date.now();
+      };
+      document.addEventListener("pointerdown", recordInteraction, { capture: true, passive: true });
+      document.addEventListener("keydown", recordInteraction, { capture: true, passive: true });
+      document.addEventListener("submit", recordInteraction, { capture: true, passive: true });
+
+      window.addEventListener("error", (event) => {
+        const msg = event && event.message ? String(event.message) : "";
+        if (!msg || msg === "Script error.") return;
+        if (Date.now() - lastInteractionAt > INTERACTION_ERROR_WINDOW_MS) return;
+        const errName = classifyJsErrorName(event.error || msg, "RuntimeError");
+        showErrorNudge("js_error", errName);
+      });
+
+      window.addEventListener("unhandledrejection", (event) => {
+        if (Date.now() - lastInteractionAt > INTERACTION_ERROR_WINDOW_MS) return;
+        const reason = event ? event.reason : null;
+        const errName = classifyJsErrorName(reason, "UnhandledRejection");
+        showErrorNudge("js_error", errName);
+      });
+    }
+
+    if (enabledTriggers.has("htmx_error")) {
+      document.addEventListener("htmx:responseError", (event) => {
+        const xhr = event && event.detail ? event.detail.xhr : null;
+        const status = xhr && typeof xhr.status === "number" ? xhr.status : 0;
+        if (status !== 0 && status < 500) return;
+        showErrorNudge("htmx_error", status ? `HTTP ${status}` : "Network error");
+      });
+
+      document.addEventListener("htmx:sendError", () => {
+        showErrorNudge("htmx_error", "Network error");
+      });
+    }
+
+    // Declarative page nudge (404 / empty search results): via tag arg or [data-fpill-nudge].
+    function tryShowDeclarativeNudge() {
+      const liveMarker = document.querySelector("[data-fpill-nudge]");
+      const msg =
+        nudgeCfg.pageMessage ||
+        (liveMarker
+          ? liveMarker.getAttribute("data-fpill-nudge") ||
+            i18n.nudgeEmpty ||
+            "Didn't find what you needed?"
+          : "");
+      if (!msg) return;
+      const cat =
+        nudgeCfg.pageCategory ||
+        (liveMarker ? liveMarker.getAttribute("data-fpill-category") : "") ||
+        "idea";
+      if (isEditableOutsideRoot(document.activeElement, root)) {
+        const focused = document.activeElement;
+        if (focused && typeof focused.addEventListener === "function") {
+          focused.addEventListener(
+            "blur",
+            () => {
+              window.setTimeout(tryShowDeclarativeNudge, 150);
+            },
+            { once: true }
+          );
+        }
+        return;
+      }
+      showNudge(msg, {
+        category: cat,
+        trigger: "empty_state",
+      });
+    }
+
+    function scheduleDeclarativeNudge() {
+      if (pageNudgeTimer !== null) {
+        window.clearTimeout(pageNudgeTimer);
+        pageNudgeTimer = null;
+      }
+      const marker = document.querySelector("[data-fpill-nudge]");
+      if (!nudgeCfg.pageMessage && !marker) {
+        if (activeNudge && activeNudge.trigger === "empty_state") {
+          hideNudge();
+        }
+        return;
+      }
+
+      const remainingGrace = Math.max(0, graceMs - (Date.now() - pageLoadedAt));
+      pageNudgeTimer = window.setTimeout(() => {
+        pageNudgeTimer = null;
+        tryShowDeclarativeNudge();
+      }, remainingGrace + 50);
+    }
+
+    scheduleDeclarativeNudge();
+    document.addEventListener("htmx:afterSettle", scheduleDeclarativeNudge);
+
+    window.feedbackPill = Object.freeze({
+      open(opts) {
+        const options = opts && typeof opts === "object" ? opts : {};
+        openPanel({
+          category: options.category || "",
+          metadata: Object.prototype.hasOwnProperty.call(options, "metadata")
+            ? options.metadata
+            : null,
+        });
+      },
+      close() {
+        if (!overlay.hidden) {
+          dragState = null;
+          overlay.hidden = true;
+          overlay.classList.remove("fpill-overlay--selecting");
+          selectionBox.hidden = true;
+        }
+        closePanel(false);
+      },
+      nudge(message, opts) {
+        return showNudge(message, opts);
+      },
+      dismissNudge() {
+        markNudgeCooldown();
+        hideNudge();
+      },
     });
   }
 

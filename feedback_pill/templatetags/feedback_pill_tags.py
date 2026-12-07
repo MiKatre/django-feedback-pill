@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 
 from ..conf import (
     get_categories,
+    get_nudge_triggers,
     get_setting,
     get_turnstile_site_key,
     is_turnstile_required_for_request,
@@ -37,6 +38,8 @@ def feedback_pill(
     accent=None,
     pill_bg=None,
     context_data=None,
+    nudge_message=None,
+    nudge_category=None,
 ):
     """Render the floating feedback pill widget, CSS, and JS."""
     request = context.get("request")
@@ -97,6 +100,14 @@ def feedback_pill(
         "turnstileAction": get_setting("TURNSTILE_ACTION") or "feedback_pill",
         "allowedUrlQueryParams": list(get_setting("ALLOWED_URL_QUERY_PARAMS") or ()),
         "extraMetadata": extra_metadata,
+        "nudge": {
+            "triggers": list(get_nudge_triggers()),
+            "cooldownDays": max(0, int(get_setting("NUDGE_COOLDOWN_DAYS") or 0)),
+            "graceMs": max(0, int(get_setting("NUDGE_GRACE_MS") or 0)),
+            "autoHideMs": max(0, int(get_setting("NUDGE_AUTO_HIDE_MS") or 0)),
+            "pageMessage": str(nudge_message).strip() if nudge_message else "",
+            "pageCategory": str(nudge_category).strip() if nudge_category else "",
+        },
         "i18n": {
             "capturing": _("Capturing screenshot..."),
             "captureFailed": _("Could not capture the page automatically. You can paste (Ctrl/Cmd+V) or upload an image instead."),
@@ -113,6 +124,9 @@ def feedback_pill(
             "areaSelected": _("Selected area"),
             "fullScreen": _("Full screen"),
             "attachedFile": _("Attached image"),
+            "nudgeRageClick": _("Something not working?"),
+            "nudgeError": _("Hit a snag? Send a quick note"),
+            "nudgeEmpty": _("Didn't find what you needed?"),
         },
     }
 

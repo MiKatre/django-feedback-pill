@@ -6,7 +6,7 @@ Self-contained, i18n-ready floating feedback pill for Django (3.2+). Captures re
 
 1. Install:
    ```bash
-   pip install "django-feedback-pill @ git+https://github.com/MiKatre/django-feedback-pill.git@v0.2.0"
+   pip install "django-feedback-pill @ git+https://github.com/MiKatre/django-feedback-pill.git@v0.3.0"
    ```
 
 2. Enable app & migrate (`django.template.context_processors.request` and static files must be active):
@@ -53,8 +53,19 @@ FEEDBACK_PILL = {
     "TURNSTILE_ENABLED": False,         # None = auto, True/False = force
     "ALLOW_ANONYMOUS": True,
     "STAFF_ONLY": False,
+    "NUDGE_TRIGGERS": False,            # True or ("rage_click", "js_error", "htmx_error")
+    "NUDGE_COOLDOWN_DAYS": 7,           # localStorage cooldown after dismiss or submit
+    "NUDGE_GRACE_MS": 12000,            # never auto-nudge in the first 12s
 }
 ```
+
+### Friction nudges & inline triggers
+
+Enable opt-in friction nudges (`NUDGE_TRIGGERS = True`) to show a small, dismissible speech bubble above the pill (never auto-opening the full panel) on rage clicks, user-triggered JS errors, or HTMX 5xx/network errors. Guardrails enforce max 1 nudge per session, a 7-day cooldown after dismiss/submit, a 12s page-load grace period, and suppression while typing.
+
+- **404 / empty-results pages**: add `<div data-fpill-nudge="Didn't find what you needed?" data-fpill-category="idea"></div>` (or pass `nudge_message` / `nudge_category` to `{% feedback_pill %}`).
+- **Inline open links**: add `data-fpill-open` (and optional `data-fpill-category="bug"`) to any `<button type="button">` or link.
+- **JS API**: `window.feedbackPill.nudge("How did this turn out?", { category: "idea" })` / `window.feedbackPill.open({ category: "bug" })`.
 
 ### CSS variables
 

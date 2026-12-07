@@ -7,6 +7,7 @@ URL: {{ feedback.page_url|default:"-" }}
 {% endif %}{% if feedback.viewport %}Viewport: {{ feedback.viewport }}
 {% endif %}{% if feedback.language %}Language: {{ feedback.language }}
 {% endif %}{% if attachment_filename %}Screenshot: attached ({{ attachment_filename }}{% if screenshot_dimensions %}, {{ screenshot_dimensions }}{% endif %}{% if capture_mode %}, {{ capture_mode }}{% endif %})
+{% endif %}{% if nudge_trigger %}Trigger: {{ nudge_trigger }}{% if nudge_error %} ({{ nudge_error }}){% endif %}
 {% endif %}{% if admin_url %}Admin: {{ admin_url }}
 {% endif %}Created: {{ created_utc_str }} UTC
 

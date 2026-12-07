@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: django-feedback-pill 0.2.0\n"
+"Project-Id-Version: django-feedback-pill 0.3.0\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -245,3 +245,15 @@ msgstr "Zone sélectionnée"
 
 msgid "Attached image"
 msgstr "Image jointe"
+
+msgid "Dismiss"
+msgstr "Ignorer"
+
+msgid "Something not working?"
+msgstr "Un souci sur la page ?"
+
+msgid "Hit a snag? Send a quick note"
+msgstr "Un problème ? Envoyez-nous un mot"
+
+msgid "Didn't find what you needed?"
+msgstr "Vous n'avez pas trouvé ?"

@@ -100,6 +100,8 @@ def send_feedback_notification(
             created_utc = created_utc.astimezone(dt_timezone.utc)
         created_utc_str = created_utc.strftime("%Y-%m-%d %H:%M") if created_utc else ""
 
+        meta = feedback.metadata if isinstance(feedback.metadata, dict) else {}
+
         context = {
             "feedback": feedback,
             "created_utc": created_utc,
@@ -113,16 +115,10 @@ def send_feedback_notification(
             "is_staff": is_staff,
             "admin_url": _build_admin_url(request, feedback),
             "attachment_filename": attachment[0] if attachment else "",
-            "screenshot_dimensions": (
-                feedback.metadata.get("screenshot_dimensions", "")
-                if isinstance(feedback.metadata, dict)
-                else ""
-            ),
-            "capture_mode": (
-                feedback.metadata.get("capture_mode", "")
-                if isinstance(feedback.metadata, dict)
-                else ""
-            ),
+            "screenshot_dimensions": meta.get("screenshot_dimensions", ""),
+            "capture_mode": meta.get("capture_mode", ""),
+            "nudge_trigger": meta.get("nudge_trigger", ""),
+            "nudge_error": meta.get("nudge_error", ""),
         }
 
         subject = " ".join(
