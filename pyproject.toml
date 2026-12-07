@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-feedback-pill"
-version = "0.1.0"
+version = "0.1.1"
 description = "Reusable, i18n-ready floating feedback pill for Django with region/full-screen screenshots, DB storage, structured email alerts, and optional Cloudflare Turnstile."
 readme = "README.md"
 requires-python = ">=3.9"

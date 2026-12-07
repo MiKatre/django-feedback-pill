@@ -197,6 +197,8 @@
     const formView = root.querySelector("[data-dfp-form-view]");
     const successView = root.querySelector("[data-dfp-success-view]");
     const form = root.querySelector("[data-dfp-form]");
+    const categoryInput = root.querySelector("[data-dfp-category-input]");
+    const categoryBtns = Array.from(root.querySelectorAll("[data-dfp-category-btn]"));
     const messageInput = root.querySelector("[data-dfp-message]");
     const emailInput = root.querySelector("[data-dfp-email]");
     const captureAreaBtn = root.querySelector("[data-dfp-capture-area]");
@@ -554,6 +556,36 @@
         sourceMode
       );
     }
+
+    function selectCategory(slug) {
+      if (categoryInput) {
+        categoryInput.value = slug;
+      }
+      categoryBtns.forEach((btn) => {
+        const active = btn.dataset.category === slug;
+        btn.classList.toggle("dfp-chip-btn--active", active);
+        btn.setAttribute("aria-checked", active ? "true" : "false");
+      });
+    }
+
+    categoryBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", () => {
+        selectCategory(btn.dataset.category || "");
+      });
+      btn.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          event.preventDefault();
+          const next = categoryBtns[(idx + 1) % categoryBtns.length];
+          selectCategory(next.dataset.category || "");
+          next.focus();
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const prev = categoryBtns[(idx - 1 + categoryBtns.length) % categoryBtns.length];
+          selectCategory(prev.dataset.category || "");
+          prev.focus();
+        }
+      });
+    });
 
     triggerBtn.addEventListener("click", () => {
       if (isOpen) {

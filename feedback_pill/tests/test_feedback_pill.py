@@ -343,8 +343,11 @@ class TestTemplateTagAndI18n:
         with translation.override("en"):
             resp_en = client.get(reverse("demo"))
         assert resp_en.status_code == 200
-        assert "Send feedback" in resp_en.content.decode()
-        assert "Select area" in resp_en.content.decode()
+        html_en = resp_en.content.decode()
+        assert "Send feedback" in html_en
+        assert "Select area" in html_en
+        assert 'type="radio"' not in html_en
+        assert "required" not in html_en
 
         with translation.override("es"):
             resp_es = client.get(reverse("demo"), headers={"Accept-Language": "es"})

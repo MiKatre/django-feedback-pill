@@ -57,22 +57,21 @@
           <input id="dfp-website" type="text" name="website" tabindex="-1" autocomplete="off">
         </div>
 
-        <fieldset class="dfp-categories">
-          <legend class="dfp-sr-only">{% translate "Category" %}</legend>
+        <div class="dfp-categories">
+          <input type="hidden" name="category" value="{{ default_category }}" data-dfp-category-input>
           <div class="dfp-chip-group" role="radiogroup" aria-label="{% translate 'Category' %}">
             {% for cat in categories %}
-            <label class="dfp-chip">
-              <input
-                type="radio"
-                name="category"
-                value="{{ cat.slug }}"
-                {% if cat.slug == default_category %}checked{% endif %}
-              >
-              <span>{{ cat.label }}</span>
-            </label>
+            <button
+              type="button"
+              class="dfp-chip-btn{% if cat.slug == default_category %} dfp-chip-btn--active{% endif %}"
+              role="radio"
+              aria-checked="{% if cat.slug == default_category %}true{% else %}false{% endif %}"
+              data-dfp-category-btn
+              data-category="{{ cat.slug }}"
+            >{{ cat.label }}</button>
             {% endfor %}
           </div>
-        </fieldset>
+        </div>
 
         <div class="dfp-field">
           <label class="dfp-sr-only" for="dfp-message">{% translate "Message" %}</label>
@@ -82,7 +81,6 @@
             name="message"
             rows="4"
             maxlength="5000"
-            required
             placeholder="{% translate 'Share a bug, idea, feature request, or question...' %}"
             data-dfp-message
           ></textarea>
