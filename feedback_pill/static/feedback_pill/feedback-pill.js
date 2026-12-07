@@ -114,7 +114,7 @@
       return loadedScripts.get(src);
     }
     const existing = document.querySelector(`script[src="${src}"]`);
-    if (existing && existing.dataset.dfpLoaded === "true") {
+    if (existing && existing.dataset.fpillLoaded === "true") {
       const resolved = Promise.resolve();
       loadedScripts.set(src, resolved);
       return resolved;
@@ -131,7 +131,7 @@
       script.addEventListener(
         "load",
         () => {
-          script.dataset.dfpLoaded = "true";
+          script.dataset.fpillLoaded = "true";
           resolve();
         },
         { once: true }
@@ -176,12 +176,12 @@
   }
 
   function initWidget() {
-    const root = document.querySelector("[data-dfp-root]");
-    const configEl = document.getElementById("dfp-config");
-    if (!root || !configEl || root.dataset.dfpInitialized === "true") {
+    const root = document.querySelector("[data-fpill-root]");
+    const configEl = document.getElementById("fpill-config");
+    if (!root || !configEl || root.dataset.fpillInitialized === "true") {
       return;
     }
-    root.dataset.dfpInitialized = "true";
+    root.dataset.fpillInitialized = "true";
 
     let config;
     try {
@@ -191,37 +191,37 @@
     }
     const i18n = config.i18n || {};
 
-    const triggerBtn = root.querySelector("[data-dfp-trigger]");
-    const panel = root.querySelector("[data-dfp-panel]");
-    const closeBtn = root.querySelector("[data-dfp-close]");
-    const formView = root.querySelector("[data-dfp-form-view]");
-    const successView = root.querySelector("[data-dfp-success-view]");
-    const form = root.querySelector("[data-dfp-form]");
-    const categoryInput = root.querySelector("[data-dfp-category-input]");
-    const categoryBtns = Array.from(root.querySelectorAll("[data-dfp-category-btn]"));
-    const messageInput = root.querySelector("[data-dfp-message]");
-    const emailInput = root.querySelector("[data-dfp-email]");
-    const captureAreaBtn = root.querySelector("[data-dfp-capture-area]");
-    const captureFullBtn = root.querySelector("[data-dfp-capture-full]");
-    const uploadTriggerBtn = root.querySelector("[data-dfp-upload-trigger]");
-    const fileInput = root.querySelector("[data-dfp-file-input]");
-    const previewBox = root.querySelector("[data-dfp-preview]");
-    const previewImg = root.querySelector("[data-dfp-preview-img]");
-    const previewLabel = root.querySelector("[data-dfp-preview-label]");
-    const removeScreenshotBtn = root.querySelector("[data-dfp-remove-screenshot]");
-    const turnstileContainer = root.querySelector("[data-dfp-turnstile]");
-    const statusEl = root.querySelector("[data-dfp-status]");
-    const errorEl = root.querySelector("[data-dfp-error]");
-    const submitBtn = root.querySelector("[data-dfp-submit]");
-    const sendAnotherBtn = root.querySelector("[data-dfp-send-another]");
-    const doneBtn = root.querySelector("[data-dfp-done]");
+    const triggerBtn = root.querySelector("[data-fpill-trigger]");
+    const panel = root.querySelector("[data-fpill-panel]");
+    const closeBtn = root.querySelector("[data-fpill-close]");
+    const formView = root.querySelector("[data-fpill-form-view]");
+    const successView = root.querySelector("[data-fpill-success-view]");
+    const form = root.querySelector("[data-fpill-form]");
+    const categoryInput = root.querySelector("[data-fpill-category-input]");
+    const categoryBtns = Array.from(root.querySelectorAll("[data-fpill-category-btn]"));
+    const messageInput = root.querySelector("[data-fpill-message]");
+    const emailInput = root.querySelector("[data-fpill-email]");
+    const captureAreaBtn = root.querySelector("[data-fpill-capture-area]");
+    const captureFullBtn = root.querySelector("[data-fpill-capture-full]");
+    const uploadTriggerBtn = root.querySelector("[data-fpill-upload-trigger]");
+    const fileInput = root.querySelector("[data-fpill-file-input]");
+    const previewBox = root.querySelector("[data-fpill-preview]");
+    const previewImg = root.querySelector("[data-fpill-preview-img]");
+    const previewLabel = root.querySelector("[data-fpill-preview-label]");
+    const removeScreenshotBtn = root.querySelector("[data-fpill-remove-screenshot]");
+    const turnstileContainer = root.querySelector("[data-fpill-turnstile]");
+    const statusEl = root.querySelector("[data-fpill-status]");
+    const errorEl = root.querySelector("[data-fpill-error]");
+    const submitBtn = root.querySelector("[data-fpill-submit]");
+    const sendAnotherBtn = root.querySelector("[data-fpill-send-another]");
+    const doneBtn = root.querySelector("[data-fpill-done]");
 
-    const overlay = root.querySelector("[data-dfp-overlay]");
-    const overlayBar = root.querySelector("[data-dfp-overlay-bar]");
-    const overlayFullBtn = root.querySelector("[data-dfp-overlay-full]");
-    const overlayCancelBtn = root.querySelector("[data-dfp-overlay-cancel]");
-    const selectionBox = root.querySelector("[data-dfp-selection]");
-    const selectionSize = root.querySelector("[data-dfp-selection-size]");
+    const overlay = root.querySelector("[data-fpill-overlay]");
+    const overlayBar = root.querySelector("[data-fpill-overlay-bar]");
+    const overlayFullBtn = root.querySelector("[data-fpill-overlay-full]");
+    const overlayCancelBtn = root.querySelector("[data-fpill-overlay-cancel]");
+    const selectionBox = root.querySelector("[data-fpill-selection]");
+    const selectionSize = root.querySelector("[data-fpill-selection-size]");
 
     let isOpen = false;
     let isCapturing = false;
@@ -393,7 +393,7 @@
     function cancelOverlay() {
       dragState = null;
       overlay.hidden = true;
-      overlay.classList.remove("dfp-overlay--selecting");
+      overlay.classList.remove("fpill-overlay--selecting");
       selectionBox.hidden = true;
       openPanel();
     }
@@ -457,8 +457,8 @@
           ignoreElements: (el) =>
             Boolean(
               el &&
-                (el.hasAttribute?.("data-dfp-ignore") ||
-                  el.classList?.contains("dfp-root"))
+                (el.hasAttribute?.("data-fpill-ignore") ||
+                  el.classList?.contains("fpill-root"))
             ),
         });
 
@@ -522,7 +522,7 @@
       panel.hidden = true;
       triggerBtn.setAttribute("aria-expanded", "false");
       overlay.hidden = false;
-      overlay.classList.remove("dfp-overlay--selecting");
+      overlay.classList.remove("fpill-overlay--selecting");
       selectionBox.hidden = true;
       // Preload capture library while the user drags.
       ensureScreenshotLib().catch(() => {});
@@ -561,7 +561,7 @@
       }
       categoryBtns.forEach((btn) => {
         const active = btn.dataset.category === slug;
-        btn.classList.toggle("dfp-chip-btn--active", active);
+        btn.classList.toggle("fpill-chip-btn--active", active);
         btn.setAttribute("aria-checked", active ? "true" : "false");
       });
     }
@@ -627,7 +627,7 @@
       event.stopPropagation();
       dragState = null;
       selectionBox.hidden = true;
-      overlay.classList.remove("dfp-overlay--selecting");
+      overlay.classList.remove("fpill-overlay--selecting");
       captureViewport(null, i18n.fullScreen || "Full screen", "full_screen");
     });
 
@@ -646,7 +646,7 @@
         startX: event.clientX,
         startY: event.clientY,
       };
-      overlay.classList.add("dfp-overlay--selecting");
+      overlay.classList.add("fpill-overlay--selecting");
       updateSelectionVisual({ x: event.clientX, y: event.clientY, width: 0, height: 0 });
     });
 
@@ -674,7 +674,7 @@
         window.innerHeight
       );
       dragState = null;
-      overlay.classList.remove("dfp-overlay--selecting");
+      overlay.classList.remove("fpill-overlay--selecting");
       selectionBox.hidden = true;
 
       if (rect.width < MIN_SELECTION_PX || rect.height < MIN_SELECTION_PX) {
@@ -686,7 +686,7 @@
     overlay.addEventListener("pointerup", finishSelection);
     overlay.addEventListener("pointercancel", () => {
       dragState = null;
-      overlay.classList.remove("dfp-overlay--selecting");
+      overlay.classList.remove("fpill-overlay--selecting");
       selectionBox.hidden = true;
     });
 

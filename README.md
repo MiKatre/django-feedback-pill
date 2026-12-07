@@ -7,7 +7,7 @@ Built for both customers (bug reports, feature requests, ideas, support) and sit
 ## Features
 
 - Floating pill + modal panel with zero CSS/JS framework dependencies (works with Tailwind, daisyUI, Bootstrap, or custom CSS)
-- Themeable via CSS custom properties (`--dfp-*`)
+- Themeable via CSS custom properties (`--fpill-*`)
 - Built-in instant DOM screenshot capture (vendored `html2canvas-pro`, lazy-loaded on demand):
   - **Select area** (click-and-drag region crop with live dimensions)
   - **Full screen** (current viewport capture)
@@ -85,9 +85,9 @@ Override any CSS variable in your site's stylesheet:
 
 ```css
 :root {
-  --dfp-pill-bg: #1c2233;
-  --dfp-accent: #1f4fb8;
-  --dfp-surface-subtle: #f6f5f1;
+  --fpill-pill-bg: #1c2233;
+  --fpill-accent: #1f4fb8;
+  --fpill-surface-subtle: #f6f5f1;
 }
 ```
 

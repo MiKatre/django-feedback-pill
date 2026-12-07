@@ -1,44 +1,44 @@
 {% load static i18n %}
 {% if enabled %}
 <link rel="stylesheet" href="{% static 'feedback_pill/feedback-pill.css' %}">
-{{ config|json_script:"dfp-config" }}
+{{ config|json_script:"fpill-config" }}
 
 <div
-  class="dfp-root dfp-root--{{ position }}"
-  data-dfp-root
-  data-dfp-ignore="true"
+  class="fpill-root fpill-root--{{ position }}"
+  data-fpill-root
+  data-fpill-ignore="true"
 >
   <button
     type="button"
-    class="dfp-trigger"
-    data-dfp-trigger
+    class="fpill-trigger"
+    data-fpill-trigger
     aria-haspopup="dialog"
     aria-expanded="false"
-    aria-controls="dfp-panel"
+    aria-controls="fpill-panel"
   >
-    <svg class="dfp-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="fpill-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
       <path d="M12 8v4"></path>
       <path d="M10 10h4"></path>
     </svg>
-    <span class="dfp-trigger__label">{{ pill_label }}</span>
+    <span class="fpill-trigger__label">{{ pill_label }}</span>
   </button>
 
   <section
-    id="dfp-panel"
-    class="dfp-panel"
+    id="fpill-panel"
+    class="fpill-panel"
     role="dialog"
     aria-modal="false"
-    aria-labelledby="dfp-title"
-    data-dfp-panel
+    aria-labelledby="fpill-title"
+    data-fpill-panel
     hidden
   >
-    <header class="dfp-header">
-      <h2 id="dfp-title" class="dfp-title">{% translate "Send feedback" %}</h2>
+    <header class="fpill-header">
+      <h2 id="fpill-title" class="fpill-title">{% translate "Send feedback" %}</h2>
       <button
         type="button"
-        class="dfp-icon-btn"
-        data-dfp-close
+        class="fpill-icon-btn"
+        data-fpill-close
         aria-label="{% translate 'Close feedback' %}"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -48,46 +48,46 @@
       </button>
     </header>
 
-    <div class="dfp-body" data-dfp-form-view>
-      <form class="dfp-form" data-dfp-form novalidate>
+    <div class="fpill-body" data-fpill-form-view>
+      <form class="fpill-form" data-fpill-form novalidate>
         {% csrf_token %}
 
-        <div class="dfp-honeypot" aria-hidden="true">
-          <label for="dfp-website">{% translate "Website" %}</label>
-          <input id="dfp-website" type="text" name="website" tabindex="-1" autocomplete="off">
+        <div class="fpill-honeypot" aria-hidden="true">
+          <label for="fpill-website">{% translate "Website" %}</label>
+          <input id="fpill-website" type="text" name="website" tabindex="-1" autocomplete="off">
         </div>
 
-        <div class="dfp-categories">
-          <input type="hidden" name="category" value="{{ default_category }}" data-dfp-category-input>
-          <div class="dfp-chip-group" role="radiogroup" aria-label="{% translate 'Category' %}">
+        <div class="fpill-categories">
+          <input type="hidden" name="category" value="{{ default_category }}" data-fpill-category-input>
+          <div class="fpill-chip-group" role="radiogroup" aria-label="{% translate 'Category' %}">
             {% for cat in categories %}
             <button
               type="button"
-              class="dfp-chip-btn{% if cat.slug == default_category %} dfp-chip-btn--active{% endif %}"
+              class="fpill-chip-btn{% if cat.slug == default_category %} fpill-chip-btn--active{% endif %}"
               role="radio"
               aria-checked="{% if cat.slug == default_category %}true{% else %}false{% endif %}"
-              data-dfp-category-btn
+              data-fpill-category-btn
               data-category="{{ cat.slug }}"
             >{{ cat.label }}</button>
             {% endfor %}
           </div>
         </div>
 
-        <div class="dfp-field">
-          <label class="dfp-sr-only" for="dfp-message">{% translate "Message" %}</label>
+        <div class="fpill-field">
+          <label class="fpill-sr-only" for="fpill-message">{% translate "Message" %}</label>
           <textarea
-            id="dfp-message"
-            class="dfp-textarea"
+            id="fpill-message"
+            class="fpill-textarea"
             name="message"
             rows="4"
             maxlength="5000"
             placeholder="{% translate 'Share a bug, idea, feature request, or question...' %}"
-            data-dfp-message
+            data-fpill-message
           ></textarea>
         </div>
 
-        <div class="dfp-capture-bar" data-dfp-capture-bar>
-          <button type="button" class="dfp-tool-btn" data-dfp-capture-area>
+        <div class="fpill-capture-bar" data-fpill-capture-bar>
+          <button type="button" class="fpill-tool-btn" data-fpill-capture-area>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 8V6a2 2 0 0 1 2-2h2"></path>
               <path d="M4 16v2a2 2 0 0 0 2 2h2"></path>
@@ -98,7 +98,7 @@
             <span>{% translate "Select area" %}</span>
           </button>
 
-          <button type="button" class="dfp-tool-btn" data-dfp-capture-full>
+          <button type="button" class="fpill-tool-btn" data-fpill-capture-full>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="4" width="18" height="14" rx="2"></rect>
               <path d="M8 21h8"></path>
@@ -109,8 +109,8 @@
 
           <button
             type="button"
-            class="dfp-tool-btn dfp-tool-btn--icon"
-            data-dfp-upload-trigger
+            class="fpill-tool-btn fpill-tool-btn--icon"
+            data-fpill-upload-trigger
             title="{% translate 'Attach image' %}"
             aria-label="{% translate 'Attach image' %}"
           >
@@ -121,81 +121,81 @@
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            class="dfp-sr-only"
-            data-dfp-file-input
+            class="fpill-sr-only"
+            data-fpill-file-input
           >
         </div>
 
-        <div class="dfp-preview" data-dfp-preview hidden>
-          <img class="dfp-preview__img" alt="{% translate 'Screenshot preview' %}" data-dfp-preview-img>
-          <div class="dfp-preview__meta">
-            <span class="dfp-preview__label" data-dfp-preview-label></span>
-            <button type="button" class="dfp-link-btn" data-dfp-remove-screenshot>
+        <div class="fpill-preview" data-fpill-preview hidden>
+          <img class="fpill-preview__img" alt="{% translate 'Screenshot preview' %}" data-fpill-preview-img>
+          <div class="fpill-preview__meta">
+            <span class="fpill-preview__label" data-fpill-preview-label></span>
+            <button type="button" class="fpill-link-btn" data-fpill-remove-screenshot>
               {% translate "Remove" %}
             </button>
           </div>
         </div>
 
         {% if not is_authenticated %}
-        <div class="dfp-field">
-          <label class="dfp-sr-only" for="dfp-email">{% translate "Email (optional)" %}</label>
+        <div class="fpill-field">
+          <label class="fpill-sr-only" for="fpill-email">{% translate "Email (optional)" %}</label>
           <input
-            id="dfp-email"
-            class="dfp-input"
+            id="fpill-email"
+            class="fpill-input"
             type="email"
             name="email"
             autocomplete="email"
             placeholder="{% translate 'Your email (optional, for a reply)' %}"
-            data-dfp-email
+            data-fpill-email
           >
         </div>
         {% elif user_email %}
-        <p class="dfp-identity">
+        <p class="fpill-identity">
           {% blocktranslate with email=user_email %}Sending as {{ email }}{% endblocktranslate %}
         </p>
         {% endif %}
 
         {% if turnstile_required %}
-        <div class="dfp-turnstile" data-dfp-turnstile></div>
+        <div class="fpill-turnstile" data-fpill-turnstile></div>
         {% endif %}
 
-        <p class="dfp-status" role="status" aria-live="polite" data-dfp-status hidden></p>
-        <p class="dfp-error" role="alert" data-dfp-error hidden></p>
+        <p class="fpill-status" role="status" aria-live="polite" data-fpill-status hidden></p>
+        <p class="fpill-error" role="alert" data-fpill-error hidden></p>
 
-        <div class="dfp-footer">
-          <span class="dfp-hint">{% translate "Tip: paste a screenshot with Ctrl/Cmd+V" %}</span>
-          <button type="submit" class="dfp-submit" data-dfp-submit>
+        <div class="fpill-footer">
+          <span class="fpill-hint">{% translate "Tip: paste a screenshot with Ctrl/Cmd+V" %}</span>
+          <button type="submit" class="fpill-submit" data-fpill-submit>
             {% translate "Send feedback" %}
           </button>
         </div>
       </form>
     </div>
 
-    <div class="dfp-success" data-dfp-success-view hidden>
-      <div class="dfp-success__icon" aria-hidden="true">
+    <div class="fpill-success" data-fpill-success-view hidden>
+      <div class="fpill-success__icon" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 6 9 17l-5-5"></path>
         </svg>
       </div>
-      <h3 class="dfp-success__title" data-dfp-success-title>{% translate "Feedback sent" %}</h3>
-      <p class="dfp-success__body" data-dfp-success-body>{% translate "Thanks! We received your note." %}</p>
-      <div class="dfp-success__actions">
-        <button type="button" class="dfp-tool-btn" data-dfp-send-another>{% translate "Send another" %}</button>
-        <button type="button" class="dfp-submit" data-dfp-done>{% translate "Close" %}</button>
+      <h3 class="fpill-success__title" data-fpill-success-title>{% translate "Feedback sent" %}</h3>
+      <p class="fpill-success__body" data-fpill-success-body>{% translate "Thanks! We received your note." %}</p>
+      <div class="fpill-success__actions">
+        <button type="button" class="fpill-tool-btn" data-fpill-send-another>{% translate "Send another" %}</button>
+        <button type="button" class="fpill-submit" data-fpill-done>{% translate "Close" %}</button>
       </div>
     </div>
   </section>
 
-  <div class="dfp-overlay" data-dfp-overlay hidden>
-    <div class="dfp-overlay__bar" data-dfp-overlay-bar>
-      <span class="dfp-overlay__hint">{% translate "Drag to select an area" %}</span>
-      <div class="dfp-overlay__actions">
-        <button type="button" class="dfp-overlay__btn" data-dfp-overlay-full>{% translate "Full screen" %}</button>
-        <button type="button" class="dfp-overlay__btn dfp-overlay__btn--ghost" data-dfp-overlay-cancel>{% translate "Cancel" %}</button>
+  <div class="fpill-overlay" data-fpill-overlay hidden>
+    <div class="fpill-overlay__bar" data-fpill-overlay-bar>
+      <span class="fpill-overlay__hint">{% translate "Drag to select an area" %}</span>
+      <div class="fpill-overlay__actions">
+        <button type="button" class="fpill-overlay__btn" data-fpill-overlay-full>{% translate "Full screen" %}</button>
+        <button type="button" class="fpill-overlay__btn fpill-overlay__btn--ghost" data-fpill-overlay-cancel>{% translate "Cancel" %}</button>
       </div>
     </div>
-    <div class="dfp-selection" data-dfp-selection hidden>
-      <span class="dfp-selection__size" data-dfp-selection-size></span>
+    <div class="fpill-selection" data-fpill-selection hidden>
+      <span class="fpill-selection__size" data-fpill-selection-size></span>
     </div>
   </div>
 </div>

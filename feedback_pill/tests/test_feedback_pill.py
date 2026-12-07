@@ -365,15 +365,15 @@ class TestTemplateTagAndI18n:
     def test_disabled_or_staff_only_hides_widget(self, client):
         with override_settings(FEEDBACK_PILL={"ENABLED": False}):
             resp = client.get(reverse("demo"))
-            assert "data-dfp-root" not in resp.content.decode()
+            assert "data-fpill-root" not in resp.content.decode()
 
         with override_settings(FEEDBACK_PILL={"STAFF_ONLY": True}):
             resp = client.get(reverse("demo"))
-            assert "data-dfp-root" not in resp.content.decode()
+            assert "data-fpill-root" not in resp.content.decode()
 
             staff_user = User.objects.create_user(
                 username="admin", email="admin@example.com", password="pass", is_staff=True
             )
             client.force_login(staff_user)
             resp_staff = client.get(reverse("demo"))
-            assert "data-dfp-root" in resp_staff.content.decode()
+            assert "data-fpill-root" in resp_staff.content.decode()
