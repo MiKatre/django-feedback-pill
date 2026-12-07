@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: django-feedback-pill 0.1.0\n"
+"Project-Id-Version: django-feedback-pill 0.2.0\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -125,6 +125,9 @@ msgstr "Veuillez écrire un message avant d'envoyer."
 msgid "Screenshot is too large (maximum %(max_mb)s MB)."
 msgstr "La capture est trop volumineuse (maximum %(max_mb)s Mo)."
 
+msgid "Screenshot dimensions are too large."
+msgstr "Les dimensions de la capture sont trop grandes."
+
 msgid "Please attach a valid PNG, JPEG, or WebP image."
 msgstr "Veuillez joindre une image PNG, JPEG ou WebP valide."
 
@@ -140,8 +143,8 @@ msgstr "Trop d'envois en peu de temps. Réessayez plus tard."
 msgid "Security verification failed. Please try again."
 msgstr "La vérification de sécurité a échoué. Veuillez réessayer."
 
-msgid "Thanks! Your feedback has been sent."
-msgstr "Merci ! Votre message a bien été envoyé."
+msgid "Thanks! Your feedback has been received."
+msgstr "Merci ! Nous avons bien reçu votre retour."
 
 msgid "Feedback"
 msgstr "Retour"

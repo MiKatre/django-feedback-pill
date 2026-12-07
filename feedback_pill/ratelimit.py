@@ -7,7 +7,7 @@ from .turnstile import get_client_ip
 
 
 def check_and_increment_rate_limit(request):
-    """Return True if request is within configured rate limits, False if exceeded."""
+    """Atomically increment per-user/per-IP window counter; return False when exceeded."""
     max_requests = get_setting("RATE_LIMIT_MAX_REQUESTS") or 0
     window_seconds = get_setting("RATE_LIMIT_WINDOW_SECONDS") or 3600
     if max_requests <= 0:
@@ -34,18 +34,14 @@ def check_and_increment_rate_limit(request):
     digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
     cache_key = f"feedback_pill:rl:{digest}"
 
-    current = cache.get(cache_key)
-    if current is None:
-        cache.add(cache_key, 1, timeout=window_seconds)
+    if cache.add(cache_key, 1, timeout=window_seconds):
         return True
-
-    if current >= max_requests:
-        return False
 
     try:
         new_val = cache.incr(cache_key)
     except ValueError:
-        cache.set(cache_key, int(current) + 1, timeout=window_seconds)
-        new_val = int(current) + 1
+        # Key expired between add() and incr() or backend is DummyCache.
+        cache.add(cache_key, 1, timeout=window_seconds)
+        return True
 
     return new_val <= max_requests

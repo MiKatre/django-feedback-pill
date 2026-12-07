@@ -6,3 +6,9 @@ class FeedbackPillConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "feedback_pill"
     verbose_name = _("Feedback Pill")
+
+    def ready(self):
+        from . import checks  # noqa: F401
+        from .models import connect_cleanup_signals
+
+        connect_cleanup_signals()

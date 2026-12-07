@@ -1,4 +1,4 @@
-Feedback #{{ feedback.pk }}
+{% autoescape off %}Feedback #{{ feedback.pk }}
 Site: {{ site_name }}{% if feedback.host %} ({{ feedback.host }}){% endif %}
 Category: {{ category_label }} ({{ feedback.category }})
 From: {% if reporter_email %}{{ reporter_email }}{% else %}Anonymous{% endif %}{% if feedback.user_id %} (user_id={{ feedback.user_id }}{% if is_staff %}, staff{% endif %}){% endif %}
@@ -8,7 +8,7 @@ URL: {{ feedback.page_url|default:"-" }}
 {% endif %}{% if feedback.language %}Language: {{ feedback.language }}
 {% endif %}{% if attachment_filename %}Screenshot: attached ({{ attachment_filename }}{% if screenshot_dimensions %}, {{ screenshot_dimensions }}{% endif %}{% if capture_mode %}, {{ capture_mode }}{% endif %})
 {% endif %}{% if admin_url %}Admin: {{ admin_url }}
-{% endif %}Created: {{ feedback.created_at|date:"Y-m-d H:i" }} UTC
+{% endif %}Created: {{ created_utc_str }} UTC
 
 Message:
 ------------------------------------------------------------
@@ -16,4 +16,4 @@ Message:
 ------------------------------------------------------------
 {% if feedback.user_agent %}
 User-Agent: {{ feedback.user_agent }}
-{% endif %}
+{% endif %}{% endautoescape %}

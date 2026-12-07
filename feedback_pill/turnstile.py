@@ -16,14 +16,13 @@ TURNSTILE_ALWAYS_PASS_TEST_SECRET = "1x0000000000000000000000000000000AA"
 
 
 def get_client_ip(request, trusted_proxy_hops=0):
-    """Return client IP using trusted proxy hops when configured, else REMOTE_ADDR."""
+    """Return client IP using trusted proxy hops when chain is deep enough, else REMOTE_ADDR."""
     if trusted_proxy_hops and trusted_proxy_hops > 0:
         xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
         if xff:
             parts = [part.strip() for part in xff.split(",") if part.strip()]
-            if parts:
-                idx = max(0, len(parts) - trusted_proxy_hops)
-                return parts[idx]
+            if len(parts) >= trusted_proxy_hops:
+                return parts[-trusted_proxy_hops]
     return request.META.get("REMOTE_ADDR", "")
 
 

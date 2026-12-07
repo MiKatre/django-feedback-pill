@@ -1,3 +1,4 @@
+import logging
 import os
 import posixpath
 import uuid
@@ -5,11 +6,14 @@ from datetime import datetime, timezone
 
 from django.conf import settings
 from django.core.files.storage import Storage, default_storage
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 
 from .conf import get_setting
+
+logger = logging.getLogger(__name__)
 
 
 def get_screenshot_storage():
@@ -105,3 +109,62 @@ class Feedback(models.Model):
         if self.user_id and getattr(self.user, "email", ""):
             return self.user.email
         return ""
+
+
+def _delete_storage_file(storage, name):
+    if not name:
+        return
+    try:
+        storage.delete(name)
+    except Exception:
+        logger.warning("Failed to delete feedback screenshot %s", name, exc_info=True)
+
+
+def _cleanup_deleted_screenshot(sender, instance, using=None, **kwargs):
+    if instance.screenshot and instance.screenshot.name:
+        storage = instance.screenshot.storage
+        name = instance.screenshot.name
+        transaction.on_commit(lambda: _delete_storage_file(storage, name), using=using)
+
+
+def _track_replaced_screenshot(sender, instance, update_fields=None, using=None, **kwargs):
+    instance._fpill_old_screenshot = None
+    if not instance.pk:
+        return
+    if update_fields is not None and "screenshot" not in update_fields:
+        return
+    qs = Feedback.objects.using(using) if using else Feedback.objects
+    old = qs.filter(pk=instance.pk).only("screenshot").first()
+    if old and old.screenshot and old.screenshot.name:
+        new_name = instance.screenshot.name if instance.screenshot else ""
+        if old.screenshot.name != new_name:
+            instance._fpill_old_screenshot = (old.screenshot.storage, old.screenshot.name)
+
+
+def _cleanup_replaced_screenshot(sender, instance, using=None, **kwargs):
+    old_file = getattr(instance, "_fpill_old_screenshot", None)
+    instance._fpill_old_screenshot = None
+    if old_file:
+        storage, old_name = old_file
+        transaction.on_commit(
+            lambda: _delete_storage_file(storage, old_name),
+            using=using,
+        )
+
+
+def connect_cleanup_signals():
+    post_delete.connect(
+        _cleanup_deleted_screenshot,
+        sender=Feedback,
+        dispatch_uid="feedback_pill_cleanup_deleted_screenshot",
+    )
+    pre_save.connect(
+        _track_replaced_screenshot,
+        sender=Feedback,
+        dispatch_uid="feedback_pill_track_replaced_screenshot",
+    )
+    post_save.connect(
+        _cleanup_replaced_screenshot,
+        sender=Feedback,
+        dispatch_uid="feedback_pill_cleanup_replaced_screenshot",
+    )

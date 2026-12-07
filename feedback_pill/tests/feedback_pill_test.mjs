@@ -16,26 +16,16 @@ test("normalizeSelectionRect handles reverse drags and clamps to viewport", () =
   assert.deepEqual(clamped, { x: 1200, y: 700, width: 80, height: 20 });
 });
 
-test("computeCropBox scales by device pixel ratio and caps oversized output", () => {
-  const retinaArea = helpers.computeCropBox(
-    2880,
-    1800,
-    1440,
-    900,
-    { x: 100, y: 50, width: 400, height: 300 }
-  );
-  assert.deepEqual(retinaArea, {
-    sx: 200,
-    sy: 100,
-    sw: 800,
-    sh: 600,
-    dw: 800,
-    dh: 600,
+test("computeScaledSize preserves small images and caps oversized output", () => {
+  assert.deepEqual(helpers.computeScaledSize(800, 600, 1920), {
+    width: 800,
+    height: 600,
   });
 
-  const fullOversized = helpers.computeCropBox(3840, 2160, 1920, 1080, null);
-  assert.equal(fullOversized.dw, 1920);
-  assert.equal(fullOversized.dh, 1080);
+  assert.deepEqual(helpers.computeScaledSize(3840, 2160, 1920), {
+    width: 1920,
+    height: 1080,
+  });
 });
 
 test("matchesShortcut detects modifier + key combos cleanly", () => {
@@ -46,7 +36,7 @@ test("matchesShortcut detects modifier + key combos cleanly", () => {
     ),
     true
   );
-  // macOS Option+Shift+F produces a special character as event.key, so event.code matters!
+  // macOS Option+Shift+F produces a special character as event.key, so event.code matters.
   assert.equal(
     helpers.matchesShortcut(
       { key: "Ï", code: "KeyF", altKey: true, shiftKey: true, ctrlKey: false, metaKey: false },

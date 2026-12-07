@@ -1,4 +1,6 @@
 import json
+import logging
+import re
 
 from django import template
 from django.templatetags.static import static
@@ -14,7 +16,17 @@ from ..conf import (
     is_user_allowed,
 )
 
+logger = logging.getLogger(__name__)
 register = template.Library()
+
+_SAFE_CSS_COLOR = re.compile(r"^[#a-zA-Z0-9(),.%\s/+_-]{1,64}$")
+
+
+def _clean_css_color(value):
+    text = (str(value) if value else "").strip()
+    if text and _SAFE_CSS_COLOR.match(text):
+        return text
+    return ""
 
 
 @register.inclusion_tag("feedback_pill/widget.html", takes_context=True)
@@ -22,16 +34,29 @@ def feedback_pill(
     context,
     position=None,
     label=None,
+    accent=None,
+    pill_bg=None,
     context_data=None,
 ):
     """Render the floating feedback pill widget, CSS, and JS."""
     request = context.get("request")
-    if request is None or not is_user_allowed(request):
+    if request is None:
+        logger.warning(
+            "feedback_pill tag skipped: 'request' missing from template context "
+            "(enable django.template.context_processors.request)."
+        )
+        return {"enabled": False}
+
+    if not is_user_allowed(request):
         return {"enabled": False}
 
     try:
         submit_url = reverse("feedback_pill:submit")
     except NoReverseMatch:
+        logger.warning(
+            "feedback_pill tag skipped: URL 'feedback_pill:submit' not mounted "
+            "(add path('feedback/', include('feedback_pill.urls')))."
+        )
         return {"enabled": False}
 
     user = getattr(request, "user", None)
@@ -53,6 +78,14 @@ def feedback_pill(
         except ValueError:
             pass
 
+    inline_style_parts = []
+    accent_color = _clean_css_color(accent or get_setting("ACCENT_COLOR"))
+    pill_bg_color = _clean_css_color(pill_bg or get_setting("PILL_BG"))
+    if accent_color:
+        inline_style_parts.append(f"--fpill-accent: {accent_color}")
+    if pill_bg_color:
+        inline_style_parts.append(f"--fpill-pill-bg: {pill_bg_color}")
+
     config = {
         "submitUrl": submit_url,
         "screenshotLibUrl": static("feedback_pill/vendor/html2canvas-pro.min.js"),
@@ -62,6 +95,7 @@ def feedback_pill(
         "turnstileRequired": bool(turnstile_required and turnstile_site_key),
         "turnstileSiteKey": turnstile_site_key,
         "turnstileAction": get_setting("TURNSTILE_ACTION") or "feedback_pill",
+        "allowedUrlQueryParams": list(get_setting("ALLOWED_URL_QUERY_PARAMS") or ()),
         "extraMetadata": extra_metadata,
         "i18n": {
             "capturing": _("Capturing screenshot..."),
@@ -72,13 +106,10 @@ def feedback_pill(
             "networkError": _("Could not send feedback right now. Please try again."),
             "sending": _("Sending..."),
             "send": _("Send feedback"),
-            "sentTitle": _("Feedback sent"),
-            "sentBody": _("Thanks! We received your note."),
             "turnstilePending": _("Please complete the security check first."),
             "turnstileUnavailable": _("Could not load the security check. Please reload and try again."),
             "turnstileFailed": _("Security check failed. Please try again."),
             "turnstileExpired": _("Security check expired. Please try again."),
-            "dragHint": _("Drag to select an area"),
             "areaSelected": _("Selected area"),
             "fullScreen": _("Full screen"),
             "attachedFile": _("Attached image"),
@@ -89,6 +120,7 @@ def feedback_pill(
         "enabled": True,
         "position": position or get_setting("POSITION") or "bottom-right",
         "pill_label": label or _("Feedback"),
+        "inline_style": "; ".join(inline_style_parts),
         "categories": categories,
         "default_category": categories[0]["slug"] if categories else "bug",
         "is_authenticated": is_authenticated,

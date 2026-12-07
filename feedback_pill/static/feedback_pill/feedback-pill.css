@@ -1,26 +1,5 @@
-:root {
-  --fpill-surface: #ffffff;
-  --fpill-surface-subtle: #f5f6f8;
-  --fpill-ink: #111827;
-  --fpill-muted: #5b6472;
-  --fpill-border: rgba(17, 24, 39, 0.13);
-  --fpill-border-strong: rgba(17, 24, 39, 0.24);
-  --fpill-accent: #2563eb;
-  --fpill-accent-ink: #ffffff;
-  --fpill-pill-bg: #111827;
-  --fpill-pill-ink: #ffffff;
-  --fpill-danger: #b91c1c;
-  --fpill-danger-bg: #fef2f2;
-  --fpill-success: #15803d;
-  --fpill-success-bg: #f0fdf4;
-  --fpill-font: inherit;
-  --fpill-radius: 14px;
-  --fpill-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.08);
-  --fpill-pill-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.34), 0 1px 3px rgba(15, 23, 42, 0.16);
-  --fpill-bottom: 20px;
-  --fpill-side: 20px;
-  --fpill-z-index: 2147483000;
-}
+/* Themeable via CSS custom properties (--fpill-*) on :root, body, or .fpill-root.
+   Defaults live in var() fallbacks so host stylesheets in <head> always win. */
 
 .fpill-root,
 .fpill-root * {
@@ -29,21 +8,21 @@
 
 .fpill-root {
   position: fixed;
-  bottom: var(--fpill-bottom);
-  z-index: var(--fpill-z-index);
-  font-family: var(--fpill-font);
+  bottom: var(--fpill-bottom, 20px);
+  z-index: var(--fpill-z-index, 2147483000);
+  font-family: var(--fpill-font, inherit);
   font-size: 14px;
   line-height: 1.45;
-  color: var(--fpill-ink);
+  color: var(--fpill-ink, #111827);
   -webkit-font-smoothing: antialiased;
 }
 
 .fpill-root--bottom-right {
-  right: var(--fpill-side);
+  right: var(--fpill-side, 20px);
 }
 
 .fpill-root--bottom-left {
-  left: var(--fpill-side);
+  left: var(--fpill-side, 20px);
 }
 
 .fpill-sr-only {
@@ -76,12 +55,15 @@
   padding: 0 15px 0 13px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: var(--fpill-pill-bg);
-  color: var(--fpill-pill-ink);
-  font: 600 13.5px/1 var(--fpill-font);
+  background: var(--fpill-pill-bg, #111827);
+  color: var(--fpill-pill-ink, #ffffff);
+  font-family: var(--fpill-font, inherit);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
   letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: var(--fpill-pill-shadow);
+  box-shadow: var(--fpill-pill-shadow, 0 8px 22px -6px rgba(15, 23, 42, 0.34), 0 1px 3px rgba(15, 23, 42, 0.16));
   transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
 }
 
@@ -100,7 +82,7 @@
 .fpill-submit:focus-visible,
 .fpill-link-btn:focus-visible,
 .fpill-overlay__btn:focus-visible {
-  outline: 2px solid var(--fpill-accent);
+  outline: 2px solid var(--fpill-accent, #2563eb);
   outline-offset: 2px;
 }
 
@@ -113,13 +95,13 @@
   position: absolute;
   bottom: calc(100% + 12px);
   width: min(372px, calc(100vw - 24px));
-  max-height: min(640px, calc(100vh - 96px));
+  max-height: min(680px, calc(100vh - 96px));
   overflow-y: auto;
-  border: 1px solid var(--fpill-border);
-  border-radius: var(--fpill-radius);
-  background: var(--fpill-surface);
-  color: var(--fpill-ink);
-  box-shadow: var(--fpill-shadow);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
+  border-radius: var(--fpill-radius, 14px);
+  background: var(--fpill-surface, #ffffff);
+  color: var(--fpill-ink, #111827);
+  box-shadow: var(--fpill-shadow, 0 18px 44px -12px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.08));
   transform-origin: bottom right;
   animation: fpill-pop-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -154,14 +136,17 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 14px 11px 16px;
-  border-bottom: 1px solid var(--fpill-border);
+  border-bottom: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
 }
 
 .fpill-title {
   margin: 0;
-  font: 600 15px/1.25 var(--fpill-font);
+  font-family: var(--fpill-font, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.015em;
-  color: var(--fpill-ink);
+  color: var(--fpill-ink, #111827);
 }
 
 .fpill-icon-btn {
@@ -174,14 +159,14 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .fpill-icon-btn:hover {
-  background: var(--fpill-surface-subtle);
-  color: var(--fpill-ink);
+  background: var(--fpill-surface-subtle, #f5f6f8);
+  color: var(--fpill-ink, #111827);
 }
 
 .fpill-body {
@@ -211,29 +196,32 @@
   display: inline-flex;
   align-items: center;
   padding: 5px 10px;
-  border: 1px solid var(--fpill-border);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
   border-radius: 999px;
-  background: var(--fpill-surface-subtle);
-  color: var(--fpill-muted);
-  font: 500 12.5px/1.2 var(--fpill-font);
+  background: var(--fpill-surface-subtle, #f5f6f8);
+  color: var(--fpill-muted, #5b6472);
+  font-family: var(--fpill-font, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .fpill-chip-btn:hover {
-  border-color: var(--fpill-border-strong);
-  color: var(--fpill-ink);
+  border-color: var(--fpill-border-strong, rgba(17, 24, 39, 0.24));
+  color: var(--fpill-ink, #111827);
 }
 
 .fpill-chip-btn--active,
 .fpill-chip-btn[aria-checked="true"] {
-  border-color: var(--fpill-accent);
-  background: var(--fpill-accent);
-  color: var(--fpill-accent-ink);
+  border-color: var(--fpill-accent, #2563eb);
+  background: var(--fpill-accent, #2563eb);
+  color: var(--fpill-accent-ink, #ffffff);
 }
 
 .fpill-chip-btn:focus-visible {
-  outline: 2px solid var(--fpill-accent);
+  outline: 2px solid var(--fpill-accent, #2563eb);
   outline-offset: 2px;
 }
 
@@ -246,11 +234,14 @@
   display: block;
   width: 100%;
   padding: 9px 11px;
-  border: 1px solid var(--fpill-border);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
   border-radius: 10px;
-  background: var(--fpill-surface);
-  color: var(--fpill-ink);
-  font: 400 13.5px/1.45 var(--fpill-font);
+  background: var(--fpill-surface, #ffffff);
+  color: var(--fpill-ink, #111827);
+  font-family: var(--fpill-font, inherit);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.45;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
@@ -261,15 +252,15 @@
 
 .fpill-textarea::placeholder,
 .fpill-input::placeholder {
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
   opacity: 0.85;
 }
 
 .fpill-textarea:focus,
 .fpill-input:focus {
   outline: none;
-  border-color: var(--fpill-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fpill-accent) 16%, transparent);
+  border-color: var(--fpill-accent, #2563eb);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fpill-accent, #2563eb) 16%, transparent);
 }
 
 .fpill-capture-bar {
@@ -286,19 +277,22 @@
   flex: 1 1 auto;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid var(--fpill-border);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
   border-radius: 9px;
-  background: var(--fpill-surface-subtle);
-  color: var(--fpill-ink);
-  font: 500 12.5px/1 var(--fpill-font);
+  background: var(--fpill-surface-subtle, #f5f6f8);
+  color: var(--fpill-ink, #111827);
+  font-family: var(--fpill-font, inherit);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .fpill-tool-btn:hover {
-  border-color: var(--fpill-border-strong);
-  background: var(--fpill-surface);
+  border-color: var(--fpill-border-strong, rgba(17, 24, 39, 0.24));
+  background: var(--fpill-surface, #ffffff);
 }
 
 .fpill-tool-btn:disabled {
@@ -316,9 +310,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border: 1px solid var(--fpill-border);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
   border-radius: 10px;
-  background: var(--fpill-surface-subtle);
+  background: var(--fpill-surface-subtle, #f5f6f8);
 }
 
 .fpill-preview[hidden] {
@@ -328,11 +322,11 @@
 .fpill-preview__img {
   display: block;
   width: 100%;
-  max-height: 156px;
+  max-height: 140px;
   object-fit: contain;
   border-radius: 6px;
-  background: var(--fpill-surface);
-  border: 1px solid var(--fpill-border);
+  background: var(--fpill-surface, #ffffff);
+  border: 1px solid var(--fpill-border, rgba(17, 24, 39, 0.13));
 }
 
 .fpill-preview__meta {
@@ -341,7 +335,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
 }
 
 .fpill-preview__label {
@@ -354,8 +348,11 @@
   padding: 2px 4px;
   border: 0;
   background: transparent;
-  color: var(--fpill-danger);
-  font: 500 12px/1 var(--fpill-font);
+  color: var(--fpill-danger, #b91c1c);
+  font-family: var(--fpill-font, inherit);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -366,7 +363,7 @@
 .fpill-identity {
   margin: 0;
   font-size: 12px;
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
 }
 
 .fpill-turnstile {
@@ -383,13 +380,13 @@
 }
 
 .fpill-status {
-  background: var(--fpill-surface-subtle);
-  color: var(--fpill-muted);
+  background: var(--fpill-surface-subtle, #f5f6f8);
+  color: var(--fpill-muted, #5b6472);
 }
 
 .fpill-error {
-  background: var(--fpill-danger-bg);
-  color: var(--fpill-danger);
+  background: var(--fpill-danger-bg, #fef2f2);
+  color: var(--fpill-danger, #b91c1c);
 }
 
 .fpill-status[hidden],
@@ -407,7 +404,7 @@
 
 .fpill-hint {
   font-size: 11.5px;
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
 }
 
 .fpill-submit {
@@ -416,9 +413,12 @@
   padding: 0 15px;
   border: 0;
   border-radius: 9px;
-  background: var(--fpill-accent);
-  color: var(--fpill-accent-ink);
-  font: 600 13px/1 var(--fpill-font);
+  background: var(--fpill-accent, #2563eb);
+  color: var(--fpill-accent-ink, #ffffff);
+  font-family: var(--fpill-font, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   transition: filter 120ms ease, opacity 120ms ease;
 }
@@ -453,20 +453,27 @@
   width: 42px;
   height: 42px;
   border-radius: 999px;
-  background: var(--fpill-success-bg);
-  color: var(--fpill-success);
+  background: var(--fpill-success-bg, #f0fdf4);
+  color: var(--fpill-success, #15803d);
 }
 
 .fpill-success__title {
   margin: 4px 0 0;
-  font: 600 16px/1.25 var(--fpill-font);
-  color: var(--fpill-ink);
+  font-family: var(--fpill-font, inherit);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--fpill-ink, #111827);
+}
+
+.fpill-success__title:focus {
+  outline: none;
 }
 
 .fpill-success__body {
   margin: 0;
   font-size: 13.5px;
-  color: var(--fpill-muted);
+  color: var(--fpill-muted, #5b6472);
 }
 
 .fpill-success__actions {
@@ -480,7 +487,7 @@
 .fpill-overlay {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--fpill-z-index) + 10);
+  z-index: calc(var(--fpill-z-index, 2147483000) + 10);
   background: rgba(15, 23, 42, 0.32);
   cursor: crosshair;
   touch-action: none;
@@ -532,9 +539,12 @@
   padding: 0 11px;
   border: 0;
   border-radius: 999px;
-  background: var(--fpill-accent);
-  color: var(--fpill-accent-ink);
-  font: 600 12px/1 var(--fpill-font);
+  background: var(--fpill-accent, #2563eb);
+  color: var(--fpill-accent-ink, #ffffff);
+  font-family: var(--fpill-font, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -549,7 +559,7 @@
 
 .fpill-selection {
   position: fixed;
-  border: 2px solid var(--fpill-accent);
+  border: 2px solid var(--fpill-accent, #2563eb);
   border-radius: 4px;
   background: transparent;
   box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42);
@@ -568,21 +578,31 @@
   border-radius: 6px;
   background: rgba(17, 24, 39, 0.9);
   color: #ffffff;
-  font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
   white-space: nowrap;
 }
 
 @media (max-width: 600px) {
-  :root {
-    --fpill-bottom: 14px;
-    --fpill-side: 14px;
+  .fpill-root {
+    bottom: var(--fpill-bottom, 14px);
+  }
+
+  .fpill-root--bottom-right {
+    right: var(--fpill-side, 14px);
+  }
+
+  .fpill-root--bottom-left {
+    left: var(--fpill-side, 14px);
   }
 
   .fpill-panel {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(var(--fpill-bottom) + 52px);
+    bottom: calc(var(--fpill-bottom, 14px) + 52px);
     width: auto;
     max-height: calc(100vh - 110px);
   }

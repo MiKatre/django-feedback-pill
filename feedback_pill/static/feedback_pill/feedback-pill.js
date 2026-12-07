@@ -1,4 +1,4 @@
-(function (globalScope) {
+(function () {
   "use strict";
 
   const MIN_SELECTION_PX = 12;
@@ -20,23 +20,16 @@
     return { x, y, width, height };
   }
 
-  function computeCropBox(sourceWidth, sourceHeight, viewportWidth, viewportHeight, rect) {
-    const safeVw = Math.max(1, viewportWidth);
-    const safeVh = Math.max(1, viewportHeight);
-    const scaleX = sourceWidth / safeVw;
-    const scaleY = sourceHeight / safeVh;
-    const region = rect || { x: 0, y: 0, width: safeVw, height: safeVh };
-
-    const sx = Math.max(0, Math.min(sourceWidth - 1, Math.round(region.x * scaleX)));
-    const sy = Math.max(0, Math.min(sourceHeight - 1, Math.round(region.y * scaleY)));
-    const sw = Math.max(1, Math.min(sourceWidth - sx, Math.round(region.width * scaleX)));
-    const sh = Math.max(1, Math.min(sourceHeight - sy, Math.round(region.height * scaleY)));
-
-    const largest = Math.max(sw, sh);
-    const downscale = largest > MAX_OUTPUT_DIMENSION ? MAX_OUTPUT_DIMENSION / largest : 1;
-    const dw = Math.max(1, Math.round(sw * downscale));
-    const dh = Math.max(1, Math.round(sh * downscale));
-    return { sx, sy, sw, sh, dw, dh };
+  function computeScaledSize(width, height, maxDimension) {
+    const safeW = Math.max(1, Math.round(width));
+    const safeH = Math.max(1, Math.round(height));
+    const limit = maxDimension || MAX_OUTPUT_DIMENSION;
+    const largest = Math.max(safeW, safeH);
+    const scale = largest > limit ? limit / largest : 1;
+    return {
+      width: Math.max(1, Math.round(safeW * scale)),
+      height: Math.max(1, Math.round(safeH * scale)),
+    };
   }
 
   function matchesShortcut(event, shortcut) {
@@ -86,21 +79,22 @@
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
-  const helpers = {
-    MIN_SELECTION_PX,
-    MAX_OUTPUT_DIMENSION,
-    normalizeSelectionRect,
-    computeCropBox,
-    matchesShortcut,
-    getCookie,
-    formatBytes,
-  };
+  function isEditableOutsideRoot(target, root) {
+    if (!target || (root && root.contains(target))) return false;
+    const tag = (target.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || Boolean(target.isContentEditable);
+  }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = helpers;
-  }
-  if (globalScope) {
-    globalScope.__feedbackPillHelpers = helpers;
+    module.exports = {
+      MIN_SELECTION_PX,
+      MAX_OUTPUT_DIMENSION,
+      normalizeSelectionRect,
+      computeScaledSize,
+      matchesShortcut,
+      getCookie,
+      formatBytes,
+    };
   }
 
   if (typeof document === "undefined" || typeof window === "undefined") {
@@ -124,7 +118,8 @@
       const script = existing || document.createElement("script");
       script.async = true;
       script.defer = true;
-      if (!existing) {
+      const created = !existing;
+      if (created) {
         script.src = src;
         document.head.appendChild(script);
       }
@@ -140,6 +135,9 @@
         "error",
         () => {
           loadedScripts.delete(src);
+          if (created && script.parentNode) {
+            script.parentNode.removeChild(script);
+          }
           reject(new Error(`Failed to load ${src}`));
         },
         { once: true }
@@ -196,6 +194,7 @@
     const closeBtn = root.querySelector("[data-fpill-close]");
     const formView = root.querySelector("[data-fpill-form-view]");
     const successView = root.querySelector("[data-fpill-success-view]");
+    const successTitle = root.querySelector("[data-fpill-success-title]");
     const form = root.querySelector("[data-fpill-form]");
     const categoryInput = root.querySelector("[data-fpill-category-input]");
     const categoryBtns = Array.from(root.querySelectorAll("[data-fpill-category-btn]"));
@@ -226,6 +225,8 @@
     let isOpen = false;
     let isCapturing = false;
     let isSubmitting = false;
+    let captureGen = 0;
+
     let screenshotBlob = null;
     let screenshotFilename = "screenshot.png";
     let screenshotCaptureMode = "";
@@ -233,8 +234,18 @@
 
     let turnstileWidgetId = null;
     let turnstileToken = "";
-
     let dragState = null;
+
+    function syncControlState() {
+      const busy = isCapturing || isSubmitting;
+      captureAreaBtn.disabled = busy;
+      captureFullBtn.disabled = busy;
+      uploadTriggerBtn.disabled = busy;
+      submitBtn.disabled = busy;
+      if (removeScreenshotBtn) {
+        removeScreenshotBtn.disabled = busy;
+      }
+    }
 
     function setError(text) {
       if (!text) {
@@ -254,6 +265,17 @@
         statusEl.textContent = text;
         statusEl.hidden = false;
       }
+    }
+
+    function resetTurnstile() {
+      if (turnstileWidgetId !== null && window.turnstile) {
+        try {
+          window.turnstile.reset(turnstileWidgetId);
+        } catch (_err) {
+          // Ignore reset errors if widget was unmounted.
+        }
+      }
+      turnstileToken = "";
     }
 
     function clearScreenshot() {
@@ -297,6 +319,9 @@
     function showSuccessView() {
       formView.hidden = true;
       successView.hidden = false;
+      if (successTitle) {
+        window.setTimeout(() => successTitle.focus(), 20);
+      }
     }
 
     function resetFormState() {
@@ -305,14 +330,7 @@
       setError("");
       setStatus("");
       showFormView();
-      if (turnstileWidgetId !== null && window.turnstile) {
-        try {
-          window.turnstile.reset(turnstileWidgetId);
-        } catch (_err) {
-          // Ignore reset errors if widget was unmounted.
-        }
-        turnstileToken = "";
-      }
+      resetTurnstile();
     }
 
     function ensureTurnstileReady() {
@@ -355,7 +373,6 @@
 
       loadScriptOnce(TURNSTILE_SCRIPT_URL)
         .then(() => {
-          // Cloudflare Turnstile may initialize asynchronously right after load.
           let attempts = 0;
           const poll = () => {
             if (window.turnstile && typeof window.turnstile.render === "function") {
@@ -384,10 +401,14 @@
       }
     }
 
-    function closePanel() {
+    function closePanel(restoreFocus) {
+      captureGen += 1;
       isOpen = false;
       panel.hidden = true;
       triggerBtn.setAttribute("aria-expanded", "false");
+      if (restoreFocus) {
+        triggerBtn.focus();
+      }
     }
 
     function cancelOverlay() {
@@ -413,16 +434,18 @@
     }
 
     async function captureViewport(cropRect, modeLabel, captureMode) {
-      if (isCapturing) return;
+      if (isCapturing || isSubmitting) return;
+      const myGen = ++captureGen;
       isCapturing = true;
       setError("");
       setStatus(i18n.capturing || "Capturing screenshot...");
-      captureAreaBtn.disabled = true;
-      captureFullBtn.disabled = true;
+      syncControlState();
 
       const prevDisplay = root.style.display;
       try {
         const html2canvas = await ensureScreenshotLib();
+        if (myGen !== captureGen) return;
+
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const scrollX = window.scrollX || window.pageXOffset || 0;
@@ -430,10 +453,10 @@
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const region = cropRect || { x: 0, y: 0, width: vw, height: vh };
 
-        // Hide the entire widget root so neither the pill nor overlay appears in the screenshot.
         overlay.hidden = true;
         root.style.display = "none";
         await waitNextFrames();
+        if (myGen !== captureGen) return;
 
         const sourceCanvas = await html2canvas(document.documentElement, {
           x: scrollX + region.x,
@@ -462,21 +485,21 @@
             ),
         });
 
-        const box = computeCropBox(
+        if (myGen !== captureGen) return;
+
+        const scaled = computeScaledSize(
           sourceCanvas.width,
           sourceCanvas.height,
-          region.width,
-          region.height,
-          null
+          MAX_OUTPUT_DIMENSION
         );
 
         let finalCanvas = sourceCanvas;
-        if (box.dw !== sourceCanvas.width || box.dh !== sourceCanvas.height) {
+        if (scaled.width !== sourceCanvas.width || scaled.height !== sourceCanvas.height) {
           const resized = document.createElement("canvas");
-          resized.width = box.dw;
-          resized.height = box.dh;
+          resized.width = scaled.width;
+          resized.height = scaled.height;
           const ctx = resized.getContext("2d");
-          ctx.drawImage(sourceCanvas, 0, 0, box.dw, box.dh);
+          ctx.drawImage(sourceCanvas, 0, 0, scaled.width, scaled.height);
           finalCanvas = resized;
         }
 
@@ -492,6 +515,7 @@
         if (!blob) {
           throw new Error("Could not encode screenshot");
         }
+        if (myGen !== captureGen) return;
 
         root.style.display = prevDisplay;
         openPanel();
@@ -502,6 +526,7 @@
           captureMode
         );
       } catch (_err) {
+        if (myGen !== captureGen) return;
         root.style.display = prevDisplay;
         openPanel();
         setError(
@@ -512,19 +537,18 @@
         root.style.display = prevDisplay;
         isCapturing = false;
         setStatus("");
-        captureAreaBtn.disabled = false;
-        captureFullBtn.disabled = false;
+        syncControlState();
       }
     }
 
     function startAreaSelection() {
+      if (isCapturing || isSubmitting) return;
       setError("");
       panel.hidden = true;
       triggerBtn.setAttribute("aria-expanded", "false");
       overlay.hidden = false;
       overlay.classList.remove("fpill-overlay--selecting");
       selectionBox.hidden = true;
-      // Preload capture library while the user drags.
       ensureScreenshotLib().catch(() => {});
     }
 
@@ -538,7 +562,7 @@
     }
 
     function handleImageFile(file, sourceMode) {
-      if (!file) return;
+      if (!file || isCapturing || isSubmitting) return;
       const validTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
       if (file.type && !validTypes.has(file.type)) {
         setError(i18n.invalidFile || "Please choose a PNG, JPEG, or WebP image.");
@@ -587,16 +611,16 @@
 
     triggerBtn.addEventListener("click", () => {
       if (isOpen) {
-        closePanel();
+        closePanel(false);
       } else {
         openPanel();
       }
     });
 
-    closeBtn.addEventListener("click", closePanel);
+    closeBtn.addEventListener("click", () => closePanel(true));
     doneBtn.addEventListener("click", () => {
       resetFormState();
-      closePanel();
+      closePanel(true);
     });
     sendAnotherBtn.addEventListener("click", () => {
       resetFormState();
@@ -609,6 +633,7 @@
     });
 
     uploadTriggerBtn.addEventListener("click", () => {
+      if (isCapturing || isSubmitting) return;
       fileInput.click();
     });
     fileInput.addEventListener("change", () => {
@@ -617,7 +642,10 @@
         handleImageFile(file, "upload");
       }
     });
-    removeScreenshotBtn.addEventListener("click", clearScreenshot);
+    removeScreenshotBtn.addEventListener("click", () => {
+      if (isCapturing || isSubmitting) return;
+      clearScreenshot();
+    });
 
     overlayCancelBtn.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -690,9 +718,9 @@
       selectionBox.hidden = true;
     });
 
-    // Clipboard paste support when the panel is open.
     document.addEventListener("paste", (event) => {
-      if (!isOpen || formView.hidden) return;
+      if (!isOpen || panel.hidden || formView.hidden || isCapturing || isSubmitting) return;
+      if (isEditableOutsideRoot(event.target, root)) return;
       const items = event.clipboardData && event.clipboardData.items;
       if (!items) return;
       for (let i = 0; i < items.length; i += 1) {
@@ -708,7 +736,6 @@
       }
     });
 
-    // Global keyboard handling: Escape + optional open shortcut + Cmd/Ctrl+Enter submit.
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         if (!overlay.hidden) {
@@ -718,7 +745,7 @@
         }
         if (isOpen) {
           event.preventDefault();
-          closePanel();
+          closePanel(true);
           return;
         }
       }
@@ -730,7 +757,7 @@
       ) {
         event.preventDefault();
         if (isOpen) {
-          closePanel();
+          closePanel(true);
         } else {
           openPanel();
         }
@@ -750,7 +777,7 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (isSubmitting) return;
+      if (isSubmitting || isCapturing) return;
 
       const message = (messageInput.value || "").trim();
       if (!message) {
@@ -766,13 +793,31 @@
 
       isSubmitting = true;
       setError("");
-      submitBtn.disabled = true;
       submitBtn.textContent = i18n.sending || "Sending...";
+      syncControlState();
 
       try {
         const formData = new FormData(form);
         formData.set("message", message);
-        formData.set("page_url", window.location.href);
+        // Send origin + path (plus allowlisted query params only) so tokens never leak.
+        let pageUrl = `${window.location.origin}${window.location.pathname}`;
+        const allowedParams = Array.isArray(config.allowedUrlQueryParams)
+          ? config.allowedUrlQueryParams
+          : [];
+        if (allowedParams.length && window.location.search) {
+          const allowedSet = new Set(allowedParams);
+          const filtered = new URLSearchParams();
+          new URLSearchParams(window.location.search).forEach((val, key) => {
+            if (allowedSet.has(key)) {
+              filtered.append(key, val);
+            }
+          });
+          const qs = filtered.toString();
+          if (qs) {
+            pageUrl = `${pageUrl}?${qs}`;
+          }
+        }
+        formData.set("page_url", pageUrl);
         formData.set("page_title", document.title || "");
         formData.set("viewport", `${window.innerWidth}x${window.innerHeight}`);
         if (config.language) {
@@ -815,13 +860,8 @@
         }
 
         if (!response.ok || !payload.ok) {
-          if (payload.turnstile_reset && turnstileWidgetId !== null && window.turnstile) {
-            try {
-              window.turnstile.reset(turnstileWidgetId);
-            } catch (_err) {
-              // Ignore reset errors.
-            }
-            turnstileToken = "";
+          if (config.turnstileRequired) {
+            resetTurnstile();
           }
           setError(payload.error || i18n.networkError || "Could not send feedback.");
           return;
@@ -832,21 +872,17 @@
         if (emailInput) {
           emailInput.value = "";
         }
-        if (turnstileWidgetId !== null && window.turnstile) {
-          try {
-            window.turnstile.reset(turnstileWidgetId);
-          } catch (_err) {
-            // Ignore reset errors.
-          }
-          turnstileToken = "";
-        }
+        resetTurnstile();
         showSuccessView();
       } catch (_err) {
+        if (config.turnstileRequired) {
+          resetTurnstile();
+        }
         setError(i18n.networkError || "Could not send feedback right now.");
       } finally {
         isSubmitting = false;
-        submitBtn.disabled = false;
         submitBtn.textContent = i18n.send || "Send feedback";
+        syncControlState();
       }
     });
   }
@@ -856,4 +892,4 @@
   } else {
     initWidget();
   }
-})(typeof window !== "undefined" ? window : globalThis);
+})();

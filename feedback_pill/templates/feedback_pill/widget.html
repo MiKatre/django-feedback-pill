@@ -7,6 +7,7 @@
   class="fpill-root fpill-root--{{ position }}"
   data-fpill-root
   data-fpill-ignore="true"
+  {% if inline_style %}style="{{ inline_style }}"{% endif %}
 >
   <button
     type="button"
@@ -177,7 +178,7 @@
           <path d="M20 6 9 17l-5-5"></path>
         </svg>
       </div>
-      <h3 class="fpill-success__title" data-fpill-success-title>{% translate "Feedback sent" %}</h3>
+      <h3 class="fpill-success__title" tabindex="-1" data-fpill-success-title>{% translate "Feedback sent" %}</h3>
       <p class="fpill-success__body" data-fpill-success-body>{% translate "Thanks! We received your note." %}</p>
       <div class="fpill-success__actions">
         <button type="button" class="fpill-tool-btn" data-fpill-send-another>{% translate "Send another" %}</button>

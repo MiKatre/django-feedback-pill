@@ -7,8 +7,9 @@ import requests
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.core.checks import run_checks
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import translation
 from PIL import Image
@@ -37,7 +38,7 @@ def clear_cache_and_mail():
 
 @pytest.mark.django_db
 class TestFeedbackSubmission:
-    def test_anonymous_submission_saves_record_and_sends_structured_email(self, client):
+    def test_anonymous_submission_sanitizes_url_saves_record_and_sends_plain_text_email(self, client):
         screenshot = make_image_file(fmt="PNG", size=(320, 180))
         received_signals = []
 
@@ -50,9 +51,9 @@ class TestFeedbackSubmission:
                 reverse("feedback_pill:submit"),
                 {
                     "category": "bug",
-                    "message": "The checkout button overlaps the price on mobile.",
+                    "message": "A & B overlap <button> on mobile.",
                     "email": "visitor@example.com",
-                    "page_url": "https://example.com/pricing/",
+                    "page_url": "https://example.com/pricing/?token=secret#frag",
                     "page_title": "Pricing",
                     "viewport": "390x844",
                     "language": "es",
@@ -73,6 +74,7 @@ class TestFeedbackSubmission:
         assert fb.status == Feedback.Status.NEW
         assert fb.email == "visitor@example.com"
         assert fb.page_url == "https://example.com/pricing/"
+        assert "secret" not in fb.page_url
         assert fb.viewport == "390x844"
         assert fb.language == "es"
         assert fb.metadata["capture_mode"] == "area"
@@ -87,17 +89,39 @@ class TestFeedbackSubmission:
         assert sent.reply_to == ["visitor@example.com"]
         assert f"[BUG] #{fb.pk}:" in sent.subject
         assert "—" not in sent.subject
+        assert "A & B overlap <button> on mobile." in sent.body
+        assert "&amp;" not in sent.body
         assert "https://example.com/pricing/" in sent.body
+        assert "secret" not in sent.body
         assert "390x844" in sent.body
         assert "320x180" in sent.body
-        assert "The checkout button overlaps the price on mobile." in sent.body
         assert len(sent.attachments) == 1
         att_name, att_bytes, att_mime = sent.attachments[0]
         assert att_name == f"feedback-{fb.pk}.png"
         assert att_mime == "image/png"
         assert len(att_bytes) > 0
 
-    def test_staff_submission_tags_owner_in_email_and_uses_user_email(self, client):
+        # Updating non-screenshot fields via update_fields must never delete the stored file.
+        original_name = fb.screenshot.name
+        fb.status = Feedback.Status.TRIAGED
+        fb.screenshot = ""
+        fb.save(update_fields=["status"])
+        assert fb.screenshot.storage.exists(original_name)
+
+        # Email UTC timestamp must stay in UTC even when another timezone is active.
+        from datetime import timezone as dt_timezone
+        from django.utils import timezone as dj_timezone
+
+        mail.outbox.clear()
+        with dj_timezone.override("Europe/Madrid"):
+            fb.refresh_from_db()
+            from feedback_pill.emails import send_feedback_notification
+
+            send_feedback_notification(fb)
+        expected_utc = fb.created_at.astimezone(dt_timezone.utc).strftime("%Y-%m-%d %H:%M")
+        assert f"Created: {expected_utc} UTC" in mail.outbox[0].body
+
+    def test_staff_submission_tags_owner_and_ignores_spoofed_email(self, client):
         staff_user = User.objects.create_user(
             username="mica",
             email="mica@example.com",
@@ -106,12 +130,13 @@ class TestFeedbackSubmission:
         )
         client.force_login(staff_user)
 
-        with override_settings(FEEDBACK_PILL={"SITE_NAME": "Staging Virtual"}):
+        with override_settings(BRAND_NAME="Staging Virtual"):
             response = client.post(
                 reverse("feedback_pill:submit"),
                 {
                     "category": "feature",
                     "message": "Add keyboard shortcut to toggle before/after.",
+                    "email": "spoofed@evil.invalid",
                     "page_url": "https://stagingvirtual.es/app/",
                 },
             )
@@ -125,7 +150,18 @@ class TestFeedbackSubmission:
         assert len(mail.outbox) == 1
         sent = mail.outbox[0]
         assert sent.subject.startswith(f"[Staging Virtual][FEATURE][OWNER] #{fb.pk}:")
+        assert sent.reply_to == ["mica@example.com"]
         assert "staff" in sent.body
+
+    def test_auto_detects_contact_email_when_admins_empty(self, client):
+        with override_settings(ADMINS=[], CONTACT_EMAIL="contact@site.example"):
+            response = client.post(
+                reverse("feedback_pill:submit"),
+                {"category": "idea", "message": "Auto recipient works"},
+            )
+        assert response.status_code == 201
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == ["contact@site.example"]
 
     def test_honeypot_silently_discards_bot_submission(self, client):
         response = client.post(
@@ -157,7 +193,7 @@ class TestFeedbackSubmission:
         assert resp_msg.json()["ok"] is False
         assert Feedback.objects.count() == 0
 
-    def test_rejects_non_image_or_oversized_screenshot(self, client):
+    def test_rejects_non_image_oversized_or_high_pixel_screenshot(self, client):
         bad_file = SimpleUploadedFile("fake.png", b"not-an-image", content_type="image/png")
         resp = client.post(
             reverse("feedback_pill:submit"),
@@ -173,6 +209,14 @@ class TestFeedbackSubmission:
                 {"category": "bug", "message": "Too big", "screenshot": big_file},
             )
         assert resp_big.status_code == 400
+
+        pixel_file = make_image_file(fmt="PNG", size=(100, 100))
+        with override_settings(FEEDBACK_PILL={"MAX_SCREENSHOT_PIXELS": 5000}):
+            resp_px = client.post(
+                reverse("feedback_pill:submit"),
+                {"category": "bug", "message": "Too many pixels", "screenshot": pixel_file},
+            )
+        assert resp_px.status_code == 400
         assert Feedback.objects.count() == 0
 
     def test_rate_limiting_blocks_excess_and_skips_staff(self, client):
@@ -222,30 +266,63 @@ class TestFeedbackSubmission:
             )
             assert resp.status_code == 403
 
-    def test_email_failure_does_not_lose_database_record(self, client):
-        with patch("feedback_pill.emails.EmailMessage.send", side_effect=RuntimeError("SMTP down")):
+    def test_failing_signal_receiver_and_email_error_still_return_201(self, client):
+        def broken_receiver(**kwargs):
+            raise RuntimeError("Webhook down")
+
+        feedback_submitted.connect(broken_receiver)
+        try:
             response = client.post(
+                reverse("feedback_pill:submit"),
+                {"category": "support", "message": "Still delivers email"},
+            )
+        finally:
+            feedback_submitted.disconnect(broken_receiver)
+
+        assert response.status_code == 201
+        assert Feedback.objects.count() == 1
+        feedback_emails = [m for m in mail.outbox if "Still delivers email" in m.subject]
+        assert len(feedback_emails) == 1
+
+        with patch("feedback_pill.emails.EmailMessage.send", side_effect=RuntimeError("SMTP down")):
+            resp2 = client.post(
                 reverse("feedback_pill:submit"),
                 {"category": "support", "message": "Need help with invoice"},
             )
-        assert response.status_code == 201
-        assert Feedback.objects.count() == 1
+        assert resp2.status_code == 201
+        assert Feedback.objects.count() == 2
+
+    def test_csrf_protection_enforced_and_demo_emits_token(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        get_resp = csrf_client.get(reverse("demo"))
+        assert get_resp.status_code == 200
+        assert b"csrfmiddlewaretoken" in get_resp.content
+        assert "csrftoken" in get_resp.cookies
+
+        blocked = csrf_client.post(
+            reverse("feedback_pill:submit"),
+            {"category": "bug", "message": "Missing CSRF"},
+        )
+        assert blocked.status_code == 403
+
+        token = get_resp.cookies["csrftoken"].value
+        allowed = csrf_client.post(
+            reverse("feedback_pill:submit"),
+            {"category": "bug", "message": "Valid CSRF"},
+            HTTP_X_CSRFTOKEN=token,
+        )
+        assert allowed.status_code == 201
 
 
 @pytest.mark.django_db
 class TestTurnstileIntegration:
     @override_settings(
-        FEEDBACK_PILL={
-            "TURNSTILE_ENABLED": True,
-            "TURNSTILE_SKIP_AUTHENTICATED": True,
-            "TURNSTILE_ACTION": "feedback_pill",
-        },
-        CLOUDFLARE_TURNSTILE_SITE_KEY="site-key",
-        CLOUDFLARE_TURNSTILE_SECRET_KEY="secret-key",
+        CLOUDFLARE_TURNSTYLE_SITE_KEY="site-key-y",
+        CLOUDFLARE_TURNSTYLE_SECRET_KEY="secret-key-y",
         CLOUDFLARE_TURNSTILE_EXPECTED_HOSTNAMES=("testserver",),
     )
-    def test_turnstile_required_for_anonymous_and_fails_closed(self, client):
-        # Missing token
+    def test_turnstile_auto_detects_keys_and_fails_closed(self, client):
+        # Auto-enabled without setting FEEDBACK_PILL["TURNSTILE_ENABLED"]
         r_missing = client.post(
             reverse("feedback_pill:submit"),
             {"category": "bug", "message": "No token"},
@@ -303,10 +380,6 @@ class TestTurnstileIntegration:
         assert Feedback.objects.count() == 1
 
     @override_settings(
-        FEEDBACK_PILL={
-            "TURNSTILE_ENABLED": True,
-            "TURNSTILE_SKIP_AUTHENTICATED": True,
-        },
         CLOUDFLARE_TURNSTILE_SITE_KEY="site-key",
         CLOUDFLARE_TURNSTILE_SECRET_KEY=TURNSTILE_ALWAYS_PASS_TEST_SECRET,
     )
@@ -336,28 +409,35 @@ class TestTurnstileIntegration:
         )
         assert r_auth.status_code == 201
 
+    def test_system_check_flags_forced_turnstile_without_keys(self):
+        with override_settings(FEEDBACK_PILL={"TURNSTILE_ENABLED": True}):
+            ids = {msg.id for msg in run_checks()}
+        assert "feedback_pill.E001" in ids
+
 
 @pytest.mark.django_db
 class TestTemplateTagAndI18n:
-    def test_renders_in_english_spanish_and_french(self, client):
-        with translation.override("en"):
-            resp_en = client.get(reverse("demo"))
+    def test_renders_in_english_spanish_french_and_applies_accent_setting(self, client):
+        with override_settings(FEEDBACK_PILL={"ACCENT_COLOR": "#bb2111"}):
+            with translation.override("en"):
+                resp_en = client.get(reverse("demo"))
         assert resp_en.status_code == 200
         html_en = resp_en.content.decode()
         assert "Send feedback" in html_en
         assert "Select area" in html_en
+        assert "--fpill-accent: #bb2111" in html_en
         assert 'type="radio"' not in html_en
         assert "required" not in html_en
 
         with translation.override("es"):
-            resp_es = client.get(reverse("demo"), headers={"Accept-Language": "es"})
+            resp_es = client.get(reverse("demo"), HTTP_ACCEPT_LANGUAGE="es")
         html_es = resp_es.content.decode()
         assert "Enviar comentarios" in html_es
         assert "Seleccionar zona" in html_es
         assert "Pantalla completa" in html_es
 
         with translation.override("fr"):
-            resp_fr = client.get(reverse("demo"), headers={"Accept-Language": "fr"})
+            resp_fr = client.get(reverse("demo"), HTTP_ACCEPT_LANGUAGE="fr")
         html_fr = resp_fr.content.decode()
         assert "Envoyer un retour" in html_fr
         assert "Sélectionner une zone" in html_fr
