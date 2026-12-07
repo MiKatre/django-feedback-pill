@@ -8,7 +8,7 @@ Built for both customers (bug reports, feature requests, ideas, support) and sit
 
 - Floating pill + modal panel with zero CSS/JS framework dependencies (works with Tailwind, daisyUI, Bootstrap, or custom CSS)
 - Themeable via CSS custom properties (`--dfp-*`)
-- Built-in instant DOM screenshot capture (vendored `modern-screenshot`, lazy-loaded on demand):
+- Built-in instant DOM screenshot capture (vendored `html2canvas-pro`, lazy-loaded on demand):
   - **Select area** (click-and-drag region crop with live dimensions)
   - **Full screen** (current viewport capture)
   - **Clipboard paste (`Ctrl/Cmd+V`) & file upload** fallback

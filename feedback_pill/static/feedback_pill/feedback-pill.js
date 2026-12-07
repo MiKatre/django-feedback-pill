@@ -399,17 +399,17 @@
     }
 
     async function ensureScreenshotLib() {
-      if (window.modernScreenshot && typeof window.modernScreenshot.domToCanvas === "function") {
-        return window.modernScreenshot;
+      if (typeof window.html2canvas === "function") {
+        return window.html2canvas;
       }
       if (!config.screenshotLibUrl) {
         throw new Error("Screenshot library URL is missing");
       }
       await loadScriptOnce(config.screenshotLibUrl);
-      if (!window.modernScreenshot || typeof window.modernScreenshot.domToCanvas !== "function") {
+      if (typeof window.html2canvas !== "function") {
         throw new Error("Screenshot library failed to initialize");
       }
-      return window.modernScreenshot;
+      return window.html2canvas;
     }
 
     async function captureViewport(cropRect, modeLabel, captureMode) {
@@ -422,70 +422,60 @@
 
       const prevDisplay = root.style.display;
       try {
-        const ms = await ensureScreenshotLib();
+        const html2canvas = await ensureScreenshotLib();
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const scrollX = window.scrollX || window.pageXOffset || 0;
         const scrollY = window.scrollY || window.pageYOffset || 0;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const region = cropRect || { x: 0, y: 0, width: vw, height: vh };
 
         // Hide the entire widget root so neither the pill nor overlay appears in the screenshot.
         overlay.hidden = true;
         root.style.display = "none";
         await waitNextFrames();
 
-        const sourceCanvas = await ms.domToCanvas(document.documentElement, {
-          width: vw,
-          height: vh,
+        const sourceCanvas = await html2canvas(document.documentElement, {
+          x: scrollX + region.x,
+          y: scrollY + region.y,
+          width: region.width,
+          height: region.height,
+          windowWidth: vw,
+          windowHeight: vh,
           scale: dpr,
+          useCORS: true,
+          logging: false,
           backgroundColor: resolvePageBackground(),
-          timeout: 12000,
-          style: {
-            margin: "0",
-            transform: `translate(${-scrollX}px, ${-scrollY}px)`,
-            transformOrigin: "top left",
-          },
-          filter: (node) => {
-            if (node && node.nodeType === 1) {
-              if (
-                node.hasAttribute("data-dfp-ignore") ||
-                (node.classList && node.classList.contains("dfp-root"))
-              ) {
-                return false;
-              }
-            }
-            return true;
-          },
+          ignoreElements: (el) =>
+            Boolean(
+              el &&
+                (el.hasAttribute?.("data-dfp-ignore") ||
+                  el.classList?.contains("dfp-root"))
+            ),
         });
 
         const box = computeCropBox(
           sourceCanvas.width,
           sourceCanvas.height,
-          vw,
-          vh,
-          cropRect
+          region.width,
+          region.height,
+          null
         );
 
-        const outCanvas = document.createElement("canvas");
-        outCanvas.width = box.dw;
-        outCanvas.height = box.dh;
-        const ctx = outCanvas.getContext("2d");
-        ctx.drawImage(
-          sourceCanvas,
-          box.sx,
-          box.sy,
-          box.sw,
-          box.sh,
-          0,
-          0,
-          box.dw,
-          box.dh
-        );
+        let finalCanvas = sourceCanvas;
+        if (box.dw !== sourceCanvas.width || box.dh !== sourceCanvas.height) {
+          const resized = document.createElement("canvas");
+          resized.width = box.dw;
+          resized.height = box.dh;
+          const ctx = resized.getContext("2d");
+          ctx.drawImage(sourceCanvas, 0, 0, box.dw, box.dh);
+          finalCanvas = resized;
+        }
 
-        let blob = await canvasToBlob(outCanvas, "image/png");
+        let blob = await canvasToBlob(finalCanvas, "image/png");
         let ext = ".png";
         if (blob && blob.size > PNG_SIZE_THRESHOLD) {
-          const jpegBlob = await canvasToBlob(outCanvas, "image/jpeg", 0.86);
+          const jpegBlob = await canvasToBlob(finalCanvas, "image/jpeg", 0.86);
           if (jpegBlob && jpegBlob.size < blob.size) {
             blob = jpegBlob;
             ext = ".jpg";
@@ -500,7 +490,7 @@
         setScreenshot(
           blob,
           `feedback-capture${ext}`,
-          `${modeLabel} ${box.dw}x${box.dh}`,
+          `${modeLabel} ${finalCanvas.width}x${finalCanvas.height}`,
           captureMode
         );
       } catch (_err) {

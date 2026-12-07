@@ -55,7 +55,7 @@ def feedback_pill(
 
     config = {
         "submitUrl": submit_url,
-        "screenshotLibUrl": static("feedback_pill/vendor/modern-screenshot.min.js"),
+        "screenshotLibUrl": static("feedback_pill/vendor/html2canvas-pro.min.js"),
         "maxScreenshotBytes": get_setting("MAX_SCREENSHOT_BYTES"),
         "language": get_language() or "",
         "shortcut": get_setting("SHORTCUT") or "",
