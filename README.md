@@ -6,7 +6,7 @@ Self-contained, i18n-ready floating feedback pill for Django (3.2+). Captures re
 
 1. Install:
    ```bash
-   pip install "django-feedback-pill @ git+https://github.com/MiKatre/django-feedback-pill.git@v0.3.0"
+   pip install "django-feedback-pill @ git+https://github.com/MiKatre/django-feedback-pill.git@v0.3.1"
    ```
 
 2. Enable app & migrate (`django.template.context_processors.request` and static files must be active):
@@ -65,7 +65,11 @@ Enable opt-in friction nudges (`NUDGE_TRIGGERS = True`) to show a small, dismiss
 
 - **404 / empty-results pages**: add `<div data-fpill-nudge="Didn't find what you needed?" data-fpill-category="idea"></div>` (or pass `nudge_message` / `nudge_category` to `{% feedback_pill %}`).
 - **Inline open links**: add `data-fpill-open` (and optional `data-fpill-category="bug"`) to any `<button type="button">` or link.
-- **JS API**: `window.feedbackPill.nudge("How did this turn out?", { category: "idea" })` / `window.feedbackPill.open({ category: "bug" })`.
+- **JS API**: `window.feedbackPill.nudge("How did this turn out?", { category: "idea" })` / `window.feedbackPill.open({ category: "bug" })` / `window.feedbackPill.refreshPosition()`.
+
+### Automatic bottom-bar avoidance
+
+The pill automatically detects overlapping fixed bottom elements: it lifts above short sticky bars (`<= 110px`, adapting `.fpill-panel` height on short viewports) and ducks out while tall bottom sheets (`> 110px`, such as mobile newsletter/cookie banners) are visible. Override per element with `data-fpill-avoid="hide"` (yield for high-conversion CTAs), `data-fpill-avoid="lift"`, or `data-fpill-avoid="ignore"`.
 
 ### CSS variables
 

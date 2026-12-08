@@ -8,6 +8,8 @@
   const RAGE_CLICK_WINDOW_MS = 1200;
   const RAGE_CLICK_RADIUS_PX = 40;
   const INTERACTION_ERROR_WINDOW_MS = 5000;
+  const AVOID_GAP_PX = 12;
+  const AVOID_TALL_THRESHOLD_PX = 110;
   const DAY_MS = 24 * 60 * 60 * 1000;
   const SESSION_NUDGE_KEY = "fpill_nudge_session";
   const COOLDOWN_NUDGE_KEY = "fpill_nudge_cooldown_until";
@@ -121,7 +123,7 @@
 
   function canShowNudge(state) {
     if (!state) return false;
-    if (state.isOpen || state.isOverlayOpen) return false;
+    if (state.isOpen || state.isOverlayOpen || state.isDucked) return false;
     if (state.force) return true;
     if (state.isTyping) return false;
     const graceMs = typeof state.graceMs === "number" ? state.graceMs : 12000;
@@ -197,6 +199,80 @@
     return base;
   }
 
+  function resolveBottomAvoidance(obstacles, opts) {
+    const o = opts || {};
+    const vw = o.viewportWidth || 0;
+    const vh = o.viewportHeight || 0;
+    if (!vw || !vh || !Array.isArray(obstacles) || !obstacles.length) {
+      return { action: "default", bottomPx: null };
+    }
+
+    const pillSide = o.pillSide === "left" ? "left" : "right";
+    const sideOffset =
+      typeof o.pillSideOffset === "number" ? o.pillSideOffset : vw <= 600 ? 14 : 20;
+    const baseBottom =
+      typeof o.pillBaseBottom === "number" ? o.pillBaseBottom : vw <= 600 ? 14 : 20;
+    const pillWidth = Math.max(80, typeof o.pillWidth === "number" ? o.pillWidth : 110);
+    const gap = typeof o.gap === "number" ? o.gap : AVOID_GAP_PX;
+    const tallThreshold =
+      typeof o.tallThreshold === "number" ? o.tallThreshold : AVOID_TALL_THRESHOLD_PX;
+    const isOpen = Boolean(o.isOpen);
+
+    const zoneLeft = pillSide === "left" ? sideOffset : vw - sideOffset - pillWidth;
+    const zoneRight = pillSide === "left" ? sideOffset + pillWidth : vw - sideOffset;
+    const bottomBandTop = vh - baseBottom - 56;
+
+    let shouldHide = false;
+    let maxOccupied = 0;
+    let forceLift = false;
+
+    for (let i = 0; i < obstacles.length; i += 1) {
+      const item = obstacles[i];
+      if (!item) continue;
+      const mode = String(item.mode || "auto").toLowerCase();
+      if (mode === "ignore") continue;
+
+      const width = item.right - item.left;
+      const height = item.bottom - item.top;
+      if (width < 20 || height < 16) continue;
+
+      const inBottomBand =
+        item.bottom > bottomBandTop && item.top < vh - 4 && item.bottom <= vh + 20;
+      const overlapsX = item.right > zoneLeft && item.left < zoneRight;
+      if (!inBottomBand || !overlapsX) continue;
+
+      const occupied = Math.round(vh - Math.max(0, item.top));
+      // Ignore full-screen backdrops/overlays unless explicitly opted in via data-fpill-avoid.
+      if (mode === "auto" && item.top <= 10 && occupied >= vh * 0.9) continue;
+
+      if (mode === "hide") {
+        shouldHide = true;
+      }
+      if (occupied > maxOccupied) {
+        maxOccupied = occupied;
+        forceLift = mode === "lift";
+      } else if (occupied === maxOccupied && mode === "lift") {
+        forceLift = true;
+      }
+    }
+
+    if (!maxOccupied && !shouldHide) {
+      return { action: "default", bottomPx: null };
+    }
+    if (shouldHide && !isOpen) {
+      return { action: "duck", bottomPx: null };
+    }
+    if (maxOccupied > tallThreshold && !forceLift && !isOpen) {
+      return { action: "duck", bottomPx: null };
+    }
+    const maxAllowed = Math.max(baseBottom, Math.round(vh - 64));
+    const targetBottom = Math.min(maxOccupied + gap, maxAllowed);
+    if (targetBottom <= baseBottom) {
+      return { action: "default", bottomPx: null };
+    }
+    return { action: "lift", bottomPx: targetBottom };
+  }
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       MIN_SELECTION_PX,
@@ -204,6 +280,8 @@
       RAGE_CLICK_COUNT,
       RAGE_CLICK_WINDOW_MS,
       RAGE_CLICK_RADIUS_PX,
+      AVOID_GAP_PX,
+      AVOID_TALL_THRESHOLD_PX,
       normalizeSelectionRect,
       computeScaledSize,
       matchesShortcut,
@@ -214,6 +292,7 @@
       classifyJsErrorName,
       sanitizeErrorSnippet,
       mergeMetadataWithinLimit,
+      resolveBottomAvoidance,
     };
   }
 
@@ -458,6 +537,7 @@
         isTyping: isEditableOutsideRoot(document.activeElement, root),
         isOpen,
         isOverlayOpen: !overlay.hidden,
+        isDucked: root.classList.contains("fpill-root--ducked"),
         force: Boolean(options.force),
       });
       if (!allowed) return false;
@@ -665,6 +745,7 @@
       isOpen = true;
       panel.hidden = false;
       triggerBtn.setAttribute("aria-expanded", "true");
+      updateAvoidance();
       ensureTurnstileReady();
       if (!formView.hidden) {
         window.setTimeout(() => messageInput.focus(), 20);
@@ -677,7 +758,8 @@
       pendingNudgeMeta = null;
       panel.hidden = true;
       triggerBtn.setAttribute("aria-expanded", "false");
-      if (restoreFocus) {
+      updateAvoidance();
+      if (restoreFocus && !root.classList.contains("fpill-root--ducked")) {
         triggerBtn.focus();
       }
     }
@@ -713,6 +795,7 @@
       syncControlState();
 
       const prevDisplay = root.style.display;
+      const taggedFixed = [];
       try {
         const html2canvas = await ensureScreenshotLib();
         if (myGen !== captureGen) return;
@@ -728,6 +811,39 @@
         root.style.display = "none";
         await waitNextFrames();
         if (myGen !== captureGen) return;
+
+        // html2canvas renders cloned documents at scroll (0, 0), so position:fixed
+        // elements stay near the top of the document unless repositioned to the
+        // scrolled viewport coordinates inside onclone.
+        const fixedSnapshots = [];
+        if ((scrollX !== 0 || scrollY !== 0) && document.body) {
+          const allEls = document.body.querySelectorAll("*");
+          let fixedIdx = 0;
+          for (let i = 0; i < allEls.length; i += 1) {
+            const el = allEls[i];
+            if (root.contains(el) || el.hasAttribute("data-fpill-ignore")) continue;
+            const cs = window.getComputedStyle(el);
+            if (cs.position !== "fixed") continue;
+            if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.01) {
+              continue;
+            }
+            const rect = el.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) continue;
+            if (rect.bottom <= 0 || rect.top >= vh || rect.right <= 0 || rect.left >= vw) {
+              continue;
+            }
+            const id = String(++fixedIdx);
+            el.setAttribute("data-fpill-capture-fixed", id);
+            taggedFixed.push(el);
+            fixedSnapshots.push({
+              id,
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+            });
+          }
+        }
 
         const sourceCanvas = await html2canvas(document.documentElement, {
           x: scrollX + region.x,
@@ -746,6 +862,24 @@
             clonedDoc.documentElement.style.setProperty("scroll-behavior", "auto", "important");
             if (clonedDoc.body) {
               clonedDoc.body.style.setProperty("scroll-behavior", "auto", "important");
+            }
+            for (let i = 0; i < fixedSnapshots.length; i += 1) {
+              const snap = fixedSnapshots[i];
+              const clonedEl = clonedDoc.querySelector(
+                `[data-fpill-capture-fixed="${snap.id}"]`
+              );
+              if (!clonedEl) continue;
+              clonedEl.removeAttribute("data-fpill-capture-fixed");
+              clonedEl.style.setProperty("position", "fixed", "important");
+              clonedEl.style.setProperty("left", `${scrollX + snap.left}px`, "important");
+              clonedEl.style.setProperty("top", `${scrollY + snap.top}px`, "important");
+              clonedEl.style.setProperty("right", "auto", "important");
+              clonedEl.style.setProperty("bottom", "auto", "important");
+              clonedEl.style.setProperty("box-sizing", "border-box", "important");
+              clonedEl.style.setProperty("width", `${snap.width}px`, "important");
+              clonedEl.style.setProperty("height", `${snap.height}px`, "important");
+              clonedEl.style.setProperty("margin", "0", "important");
+              clonedEl.style.setProperty("transform", "none", "important");
             }
           },
           ignoreElements: (el) =>
@@ -805,6 +939,9 @@
             "Could not capture the page automatically. Paste or upload an image instead."
         );
       } finally {
+        for (let i = 0; i < taggedFixed.length; i += 1) {
+          taggedFixed[i].removeAttribute("data-fpill-capture-fixed");
+        }
         root.style.display = prevDisplay;
         isCapturing = false;
         setStatus("");
@@ -1371,8 +1508,197 @@
       }, remainingGrace + 50);
     }
 
+    // Auto-avoid overlapping fixed bottom bars and sheets.
+    const pillSide = root.classList.contains("fpill-root--bottom-left") ? "left" : "right";
+    let avoidanceRaf = null;
+    let avoidanceTrailTimer = null;
+    let hasInlineBottomLift = false;
+    let cachedBaseBottom = null;
+
+    function readBaseBottom(vw) {
+      const fallback = vw <= 600 ? 14 : 20;
+      if (!hasInlineBottomLift) {
+        const parsed = parseFloat(window.getComputedStyle(root).bottom);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          cachedBaseBottom = parsed;
+          return parsed;
+        }
+      }
+      return cachedBaseBottom !== null ? cachedBaseBottom : fallback;
+    }
+
+    function collectBottomObstacles(vw, vh, pillWidth, sideOffset) {
+      const candidates = new Set();
+      const marked = document.querySelectorAll("[data-fpill-avoid]");
+      for (let i = 0; i < marked.length; i += 1) {
+        const el = marked[i];
+        if (!root.contains(el)) {
+          candidates.add(el);
+        }
+      }
+
+      if (typeof document.elementsFromPoint === "function") {
+        const zoneLeft = pillSide === "left" ? sideOffset : vw - sideOffset - pillWidth;
+        const zoneRight = pillSide === "left" ? sideOffset + pillWidth : vw - sideOffset;
+        const clampX = (x) => Math.max(1, Math.min(vw - 2, Math.round(x)));
+        const xs = [clampX(zoneLeft + 10), clampX((zoneLeft + zoneRight) / 2), clampX(zoneRight - 10)];
+        const ys = [Math.max(1, vh - 8), Math.max(1, vh - 28), Math.max(1, vh - 44)];
+        for (let yi = 0; yi < ys.length; yi += 1) {
+          for (let xi = 0; xi < xs.length; xi += 1) {
+            const stack = document.elementsFromPoint(xs[xi], ys[yi]);
+            for (let si = 0; si < stack.length; si += 1) {
+              let node = stack[si];
+              while (node && node !== document.body && node !== document.documentElement) {
+                if (root.contains(node) || node.hasAttribute("data-fpill-ignore")) break;
+                if (!candidates.has(node)) {
+                  const cs = window.getComputedStyle(node);
+                  if (
+                    cs.position === "fixed" ||
+                    (cs.position === "sticky" && cs.bottom !== "auto")
+                  ) {
+                    candidates.add(node);
+                    break;
+                  }
+                }
+                node = node.parentElement;
+              }
+            }
+          }
+        }
+      }
+
+      const obstacles = [];
+      candidates.forEach((el) => {
+        const cs = window.getComputedStyle(el);
+        if (
+          cs.display === "none" ||
+          cs.visibility === "hidden" ||
+          parseFloat(cs.opacity) < 0.05
+        ) {
+          return;
+        }
+        const hasExplicitAttr = el.hasAttribute("data-fpill-avoid");
+        if (!hasExplicitAttr) {
+          const z = parseInt(cs.zIndex, 10);
+          if (cs.pointerEvents === "none" || (Number.isFinite(z) && z < 0)) {
+            return;
+          }
+        }
+        const rect = el.getBoundingClientRect();
+        const attrVal = hasExplicitAttr ? (el.getAttribute("data-fpill-avoid") || "auto").trim() : "auto";
+        obstacles.push({
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+          mode: attrVal || "auto",
+        });
+      });
+      return obstacles;
+    }
+
+    function updateAvoidance() {
+      if (isCapturing) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (!vw || !vh) return;
+      const pillWidth = Math.max(80, triggerBtn.offsetWidth || 110);
+      const sideOffset = vw <= 600 ? 14 : 20;
+      const baseBottom = readBaseBottom(vw);
+      const obstacles = collectBottomObstacles(vw, vh, pillWidth, sideOffset);
+      const decision = resolveBottomAvoidance(obstacles, {
+        viewportWidth: vw,
+        viewportHeight: vh,
+        pillSide,
+        pillSideOffset: sideOffset,
+        pillBaseBottom: baseBottom,
+        pillWidth,
+        isOpen,
+      });
+
+      if (decision.action === "duck") {
+        root.classList.add("fpill-root--ducked");
+        if (hasInlineBottomLift) {
+          root.style.removeProperty("--fpill-bottom");
+          hasInlineBottomLift = false;
+        }
+        hideNudge();
+      } else if (decision.action === "lift" && decision.bottomPx !== null) {
+        root.classList.remove("fpill-root--ducked");
+        root.style.setProperty("--fpill-bottom", `${decision.bottomPx}px`);
+        hasInlineBottomLift = true;
+      } else {
+        root.classList.remove("fpill-root--ducked");
+        if (hasInlineBottomLift) {
+          root.style.removeProperty("--fpill-bottom");
+          hasInlineBottomLift = false;
+        }
+      }
+    }
+
+    function scheduleAvoidanceCheck(withTrailing) {
+      if (avoidanceRaf === null) {
+        avoidanceRaf = window.requestAnimationFrame(() => {
+          avoidanceRaf = null;
+          updateAvoidance();
+        });
+      }
+      if (withTrailing) {
+        if (avoidanceTrailTimer !== null) {
+          window.clearTimeout(avoidanceTrailTimer);
+        }
+        avoidanceTrailTimer = window.setTimeout(() => {
+          avoidanceTrailTimer = null;
+          updateAvoidance();
+        }, 360);
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      cachedBaseBottom = null;
+      scheduleAvoidanceCheck(false);
+    }, { passive: true });
+    window.addEventListener("scroll", () => {
+      scheduleAvoidanceCheck(false);
+    }, { passive: true });
+    window.addEventListener("orientationchange", () => {
+      cachedBaseBottom = null;
+      scheduleAvoidanceCheck(true);
+    }, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => scheduleAvoidanceCheck(false), {
+        passive: true,
+      });
+    }
+    document.addEventListener("transitionend", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target && root.contains(target)) return;
+      scheduleAvoidanceCheck(false);
+    }, { passive: true });
+    if (typeof MutationObserver === "function" && document.body) {
+      const avoidanceObserver = new MutationObserver((mutations) => {
+        for (let i = 0; i < mutations.length; i += 1) {
+          const target = mutations[i].target;
+          if (target instanceof Node && !root.contains(target)) {
+            scheduleAvoidanceCheck(true);
+            return;
+          }
+        }
+      });
+      avoidanceObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "data-fpill-avoid"],
+      });
+    }
+    scheduleAvoidanceCheck(true);
+
     scheduleDeclarativeNudge();
-    document.addEventListener("htmx:afterSettle", scheduleDeclarativeNudge);
+    document.addEventListener("htmx:afterSettle", () => {
+      scheduleDeclarativeNudge();
+      scheduleAvoidanceCheck(true);
+    });
 
     window.feedbackPill = Object.freeze({
       open(opts) {
@@ -1399,6 +1725,9 @@
       dismissNudge() {
         markNudgeCooldown();
         hideNudge();
+      },
+      refreshPosition() {
+        updateAvoidance();
       },
     });
   }

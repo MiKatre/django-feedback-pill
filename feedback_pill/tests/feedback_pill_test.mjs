@@ -162,3 +162,88 @@ test("mergeMetadataWithinLimit preserves host metadata when adding nudge data wo
   );
   assert.deepEqual(preserved, atLimit);
 });
+
+test("canShowNudge suppresses nudges while pill is ducked", () => {
+  const base = {
+    now: 20000,
+    pageLoadedAt: 0,
+    graceMs: 12000,
+    sessionShown: false,
+    cooldownUntil: 0,
+    isTyping: false,
+    isOpen: false,
+    isOverlayOpen: false,
+    isDucked: true,
+    force: false,
+  };
+  assert.equal(helpers.canShowNudge(base), false);
+  assert.equal(helpers.canShowNudge({ ...base, force: true }), false);
+});
+
+test("resolveBottomAvoidance lifts over short bars, ducks for tall sheets and hide overrides, and ignores non-overlapping elements", () => {
+  const mobile = { viewportWidth: 317, viewportHeight: 418, pillSide: "left", pillWidth: 100 };
+
+  // Clear page -> default.
+  assert.deepEqual(helpers.resolveBottomAvoidance([], mobile), {
+    action: "default",
+    bottomPx: null,
+  });
+
+  // Short sticky bar (74px) -> lift 12px above it (86px).
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 344, bottom: 418, mode: "auto" }], mobile),
+    { action: "lift", bottomPx: 86 }
+  );
+
+  // Short sticky bar marked data-fpill-avoid="hide" -> duck when closed, lift when open.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 344, bottom: 418, mode: "hide" }], mobile),
+    { action: "duck", bottomPx: null }
+  );
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance(
+      [{ left: 0, right: 317, top: 344, bottom: 418, mode: "hide" }],
+      { ...mobile, isOpen: true }
+    ),
+    { action: "lift", bottomPx: 86 }
+  );
+
+  // Tall mobile newsletter sheet (220px > 110px) -> duck automatically.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 198, bottom: 418, mode: "auto" }], mobile),
+    { action: "duck", bottomPx: null }
+  );
+
+  // Tall sheet with explicit data-fpill-avoid="lift" -> force lift.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 268, bottom: 418, mode: "lift" }], mobile),
+    { action: "lift", bottomPx: 162 }
+  );
+
+  // Off-screen translated banner (translateY(120%)) -> ignored.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 460, bottom: 680, mode: "auto" }], mobile),
+    { action: "default", bottomPx: null }
+  );
+
+  // Full-screen decorative background -> ignored in auto mode.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 0, bottom: 418, mode: "auto" }], mobile),
+    { action: "default", bottomPx: null }
+  );
+
+  // Explicit data-fpill-avoid="ignore" -> ignored.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance([{ left: 0, right: 317, top: 344, bottom: 418, mode: "ignore" }], mobile),
+    { action: "default", bottomPx: null }
+  );
+
+  // Desktop: bottom-right newsletter does not overlap bottom-left pill -> default.
+  assert.deepEqual(
+    helpers.resolveBottomAvoidance(
+      [{ left: 944, right: 1264, top: 560, bottom: 784, mode: "auto" }],
+      { viewportWidth: 1280, viewportHeight: 800, pillSide: "left", pillWidth: 110 }
+    ),
+    { action: "default", bottomPx: null }
+  );
+});
